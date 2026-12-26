@@ -1,0 +1,16 @@
+{
+  "name": "POGOchecklist",
+  "short_name": "POGOchecklist",
+  "start_url": "/POGOchecklist/",
+  "scope": "/POGOchecklist/",
+  "display": "standalone",
+  "background_color": "#020617",
+  "theme_color": "#020617",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/25.png",
+      "sizes": "96x96",
+      "type": "image/png"
+    }
+  ]
+}
