@@ -1,0 +1,1432 @@
+<!DOCTYPE html>
+<html lang="ko" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>전국도감 체크리스트</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Pretendard', 'Inter', 'Apple SD Gothic Neo', 'Malgun Gothic', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.6); }
+    .no-select { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+    .row-dimmed { opacity: 0.58; filter: grayscale(0.6); }
+    .sprite-pixel { image-rendering: pixelated; image-rendering: crisp-edges; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200 antialiased">
+
+  <!-- 최상위 리그 스위처 & 헤더 -->
+  <header class="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+    <!-- 최상위 리그 바 (동일 폭, 한 줄 고정) -->
+    <div class="bg-slate-900 dark:bg-slate-950 text-white border-b border-slate-800">
+      <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-2">
+        <div class="grid grid-cols-2 gap-2" role="tablist" aria-label="최상위 리그 선택">
+          <button id="leagueGreatBtn" type="button" role="tab" aria-selected="true"
+            class="w-full px-3 py-2 rounded-xl text-xs sm:text-sm font-extrabold whitespace-nowrap transition bg-sky-500 text-slate-950 shadow-sm">
+            슈퍼리그 (CP 1500)
+          </button>
+          <button id="leagueUltraBtn" type="button" role="tab" aria-selected="false"
+            class="w-full px-3 py-2 rounded-xl text-xs sm:text-sm font-extrabold whitespace-nowrap transition bg-slate-800 text-slate-300 hover:bg-slate-700">
+            하이퍼리그 (CP 2500)
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 메인 헤더 -->
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-2.5 space-y-2">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 id="activeLeagueTitle" class="text-base sm:text-lg font-extrabold tracking-tight">
+            전국도감 체크리스트
+          </h1>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">
+            No.0001 ~ 1025 · 리그별 완전 독립 저장 · 성능 폼 · 메가/원시
+          </p>
+        </div>
+
+        <div class="flex items-center gap-2 flex-1 max-w-md min-w-[200px]">
+          <div class="relative w-full">
+            <input
+              type="text"
+              id="searchInput"
+              placeholder="번호(0052), 이름(나옹), 폼 검색... (단축키 /)"
+              class="w-full pl-9 pr-8 py-1.5 rounded-xl text-xs sm:text-sm bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-rose-500 focus:bg-white dark:focus:bg-slate-950 outline-none transition"
+            />
+            <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs">🔍</span>
+            <button id="clearSearchBtn" type="button" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">✕</button>
+          </div>
+          <button id="toggleToolsBtn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition">
+            도구 메뉴 ▾
+          </button>
+        </div>
+      </div>
+
+      <!-- 접기/펼치기 도구 메뉴 (기본 숨김) -->
+      <div id="toolsPanel" class="hidden flex items-center gap-1.5 flex-wrap pt-1 border-t border-slate-200 dark:border-slate-800">
+        <button id="exportBtn" type="button" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition">내보내기</button>
+        <label class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition cursor-pointer">
+          <span>불러오기</span>
+          <input type="file" id="importInput" accept=".json" class="hidden" />
+        </label>
+        <button id="resetBtn" type="button" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 dark:hover:bg-rose-900/60 text-rose-600 dark:text-rose-400 transition">초기화</button>
+        <button id="themeToggle" type="button" aria-label="테마 전환" class="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition">
+          <span id="themeIcon">☀️</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 상단 로딩 바 (한글 이름 조회 시) -->
+    <div id="loadingBarContainer" class="hidden pointer-events-none w-full h-1 bg-slate-200 dark:bg-slate-800 overflow-hidden">
+      <div id="loadingBarFill" class="h-full bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-500 transition-all duration-200" style="width: 0%"></div>
+    </div>
+  </header>
+
+  <!-- 본문 레이아웃 -->
+  <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+    <!-- 좌측 사이드바 -->
+    <aside class="lg:col-span-3 xl:col-span-2 lg:sticky lg:top-28 space-y-3">
+      <!-- 메인 섹션 (접기/펼치기 가능) -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-2.5 border border-slate-200 dark:border-slate-800 shadow-sm">
+        <button id="toggleSectionCardBtn" type="button" class="w-full flex items-center justify-between px-2 py-1 text-[11px] font-bold text-slate-400 uppercase tracking-wider hover:text-slate-600 dark:hover:text-slate-200">
+          <span>메인 섹션</span>
+          <span id="sectionCardArrow">▴</span>
+        </button>
+        <div id="sectionTabs" class="space-y-1 mt-1">
+          <button type="button" data-section="pokedex" class="sec-tab w-full px-3 py-2 rounded-xl text-xs font-extrabold text-left transition bg-rose-600 text-white">전국도감</button>
+          <button type="button" data-section="mega" class="sec-tab w-full px-3 py-2 rounded-xl text-xs font-extrabold text-left transition hover:bg-slate-100 dark:hover:bg-slate-800">메가진화 / 원시회귀</button>
+          <button type="button" data-section="legendary" class="sec-tab w-full px-3 py-2 rounded-xl text-xs font-extrabold text-left transition hover:bg-slate-100 dark:hover:bg-slate-800">★ 전설의 포켓몬</button>
+          <button type="button" data-section="mythical" class="sec-tab w-full px-3 py-2 rounded-xl text-xs font-extrabold text-left transition hover:bg-slate-100 dark:hover:bg-slate-800">✦ 환상의 포켓몬</button>
+
+          <!-- 리전폼 접기/펼치기 하위 메뉴 -->
+          <div>
+            <button id="regionalParentBtn" type="button" class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-extrabold text-left transition hover:bg-slate-100 dark:hover:bg-slate-800">
+              <span>◆ 리전폼</span>
+              <span id="regionalArrow">▾</span>
+            </button>
+            <div id="regionalSubTabs" class="hidden pl-3 mt-1 space-y-1 border-l-2 border-indigo-200 dark:border-indigo-900/70 ml-2.5">
+              <button type="button" data-section="regional" data-regional="alola" class="regform-tab w-full px-2.5 py-1.5 rounded-lg text-xs font-bold text-left transition hover:bg-slate-100 dark:hover:bg-slate-800">알로라의 모습</button>
+              <button type="button" data-section="regional" data-regional="galar" class="regform-tab w-full px-2.5 py-1.5 rounded-lg text-xs font-bold text-left transition hover:bg-slate-100 dark:hover:bg-slate-800">가라르의 모습</button>
+              <button type="button" data-section="regional" data-regional="hisui" class="regform-tab w-full px-2.5 py-1.5 rounded-lg text-xs font-bold text-left transition hover:bg-slate-100 dark:hover:bg-slate-800">히스이의 모습</button>
+              <button type="button" data-section="regional" data-regional="paldea" class="regform-tab w-full px-2.5 py-1.5 rounded-lg text-xs font-bold text-left transition hover:bg-slate-100 dark:hover:bg-slate-800">팔데아의 모습</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 지역(세대) 탭 (전국도감에서만 표시, 접기/펼치기 가능) -->
+      <div id="regionCard" class="bg-white dark:bg-slate-900 rounded-2xl p-2.5 border border-slate-200 dark:border-slate-800 shadow-sm">
+        <button id="toggleRegionCardBtn" type="button" class="w-full flex items-center justify-between px-2 py-1 text-[11px] font-bold text-slate-400 uppercase tracking-wider hover:text-slate-600 dark:hover:text-slate-200">
+          <span>지역 / 세대</span>
+          <span id="regionCardArrow">▴</span>
+        </button>
+        <nav id="regionTabs" class="space-y-1 mt-1"></nav>
+      </div>
+
+      <!-- 상태 필터 (기본 접힘) -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-2.5 border border-slate-200 dark:border-slate-800 shadow-sm">
+        <button id="toggleStatusFilterBtn" type="button" class="w-full flex items-center justify-between px-2 py-1 text-[11px] font-bold text-slate-400 uppercase tracking-wider hover:text-slate-600 dark:hover:text-slate-200">
+          <span>상태 필터</span>
+          <span id="statusFilterArrow">▾</span>
+        </button>
+        <div class="hidden flex flex-wrap lg:flex-col gap-1 mt-2" id="statusFilterGroup">
+          <button type="button" data-status="-1" class="status-btn px-3 py-1.5 rounded-xl text-xs font-semibold text-left transition bg-slate-900 text-white dark:bg-white dark:text-slate-900">전체</button>
+          <button type="button" data-status="0" class="status-btn px-3 py-1.5 rounded-xl text-xs font-semibold text-left transition bg-slate-100 dark:bg-slate-800">빈칸(0) 포함</button>
+          <button type="button" data-status="1" class="status-btn px-3 py-1.5 rounded-xl text-xs font-semibold text-left transition bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400">✓ 완료(1) 포함</button>
+          <button type="button" data-status="2" class="status-btn px-3 py-1.5 rounded-xl text-xs font-semibold text-left transition bg-slate-100 dark:bg-slate-800 text-amber-700 dark:text-amber-400">△ 미출시(2) 포함</button>
+          <button type="button" data-status="3" class="status-btn px-3 py-1.5 rounded-xl text-xs font-semibold text-left transition bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">✕ 제외(3) 포함</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 우측 메인 영역 -->
+    <main class="lg:col-span-9 xl:col-span-10 space-y-4">
+      <!-- 대시보드 -->
+      <section class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-emerald-600 dark:text-emerald-400">일반 진행도</span>
+            <span id="normFraction" class="text-xs font-semibold text-slate-500">0 / 0</span>
+          </div>
+          <p id="normRate" class="text-2xl font-extrabold">0.0%</p>
+          <div class="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden flex">
+            <div id="normBarDone" class="bg-emerald-500 transition-all duration-300" style="width:0%"></div>
+            <div id="normBarUn" class="bg-amber-400 transition-all duration-300" style="width:0%"></div>
+            <div id="normBarEx" class="bg-slate-500 transition-all duration-300" style="width:0%"></div>
+          </div>
+        </div>
+        <div id="shadowDashCard" class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-purple-200/70 dark:border-purple-900/50 shadow-sm space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-purple-600 dark:text-purple-400">그림자 진행도</span>
+            <span id="shadFraction" class="text-xs font-semibold text-slate-500">0 / 0</span>
+          </div>
+          <p id="shadRate" class="text-2xl font-extrabold">0.0%</p>
+          <div class="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden flex">
+            <div id="shadBarDone" class="bg-emerald-500 transition-all duration-300" style="width:0%"></div>
+            <div id="shadBarUn" class="bg-amber-400 transition-all duration-300" style="width:0%"></div>
+            <div id="shadBarEx" class="bg-slate-500 transition-all duration-300" style="width:0%"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 클릭 모드 & 제스처 안내 (기본 접힘) -->
+      <section class="bg-white dark:bg-slate-900 rounded-2xl px-4 py-2.5 border border-slate-200 dark:border-slate-800 shadow-sm">
+        <button id="toggleBrushPanelBtn" type="button" class="w-full flex items-center justify-between text-xs font-bold text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200">
+          <span>클릭 모드 · 제스처 안내</span>
+          <span id="brushPanelArrow">▾</span>
+        </button>
+        <div id="brushPanelContent" class="hidden pt-3 mt-2 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+          <div class="inline-flex flex-wrap p-0.5 rounded-xl bg-slate-100 dark:bg-slate-800 gap-0.5" id="brushGroup">
+            <button type="button" data-brush="gesture" class="brush-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-white dark:bg-slate-700 shadow-sm">기본(제스처)</button>
+            <button type="button" data-brush="1" class="brush-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-emerald-700 dark:text-emerald-400">✓ 완료</button>
+            <button type="button" data-brush="2" class="brush-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-amber-700 dark:text-amber-400">△ 미출시</button>
+            <button type="button" data-brush="3" class="brush-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-300">✕ 제외</button>
+            <button type="button" data-brush="0" class="brush-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300">지우기</button>
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">
+            <strong>1탭/클릭</strong> ✓ 토글(기존 마크 해제) · <strong>500ms 더블탭</strong> ✕ 제외 · <strong>450ms 꾹 누르기</strong> △ 미출시
+          </p>
+        </div>
+      </section>
+
+      <!-- 콘텐츠 영역 -->
+      <section id="contentGrid" class="space-y-6"></section>
+
+      <div id="emptyState" class="hidden py-16 text-center bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700">
+        <p class="text-3xl mb-2">📭</p>
+        <p class="text-sm font-semibold">조건에 맞는 포켓몬이 없습니다.</p>
+      </div>
+    </main>
+  </div>
+
+  <!-- 초기화 모달 -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-sm w-full p-5 shadow-xl">
+      <h2 id="resetModalTitle" class="text-base font-bold">현재 리그 기록 초기화</h2>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mt-2 leading-relaxed">
+        선택된 리그의 체크 기록만 삭제되며 다른 리그는 유지됩니다.
+      </p>
+      <div class="flex justify-end gap-2 mt-5">
+        <button id="cancelResetBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800">취소</button>
+        <button id="confirmResetBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white">초기화</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const TOTAL_POKEMON = 1025;
+    const STORAGE_KEYS = {
+      great: 'pogo_tracker_v1_great',
+      ultra: 'pogo_tracker_v1_ultra',
+    };
+    const STORAGE_NAMES = 'pogo_tracker_names_v1';
+    const STORAGE_META = 'pogo_tracker_meta_v1';
+    const STORAGE_THEME = 'pogo_tracker_theme_v1';
+
+    const REGIONS = [
+      { id: '1', label: '관동 (1세대)', short: '관동', start: 1, end: 151 },
+      { id: '2', label: '성도 (2세대)', short: '성도', start: 152, end: 251 },
+      { id: '3', label: '호연 (3세대)', short: '호연', start: 252, end: 386 },
+      { id: '4', label: '신오 (4세대)', short: '신오', start: 387, end: 493 },
+      { id: '5', label: '하나 (5세대)', short: '하나', start: 494, end: 649 },
+      { id: '6', label: '칼로스 (6세대)', short: '칼로스', start: 650, end: 721 },
+      { id: '7', label: '알로라 (7세대)', short: '알로라', start: 722, end: 809 },
+      { id: '8', label: '가라르·히스이 (8세대)', short: '가라르·히스이', start: 810, end: 905 },
+      { id: '9', label: '팔데아 (9세대)', short: '팔데아', start: 906, end: 1025 },
+    ];
+
+    const REGIONAL_LABELS = {
+      alola: '알로라의 모습',
+      galar: '가라르의 모습',
+      hisui: '히스이의 모습',
+      paldea: '팔데아의 모습',
+    };
+
+    const FALLBACK_LEGENDARY = new Set([
+      144, 145, 146, 150, 243, 244, 245, 249, 250, 377, 378, 379, 380, 381, 382, 383, 384,
+      480, 481, 482, 483, 484, 485, 486, 487, 488, 638, 639, 640, 641, 642, 643, 644, 645, 646,
+      716, 717, 718, 772, 773, 785, 786, 787, 788, 789, 790, 791, 792, 800,
+      888, 889, 890, 891, 892, 894, 895, 896, 897, 898, 905,
+      1001, 1002, 1003, 1004, 1007, 1008, 1014, 1015, 1016, 1017, 1024
+    ]);
+    const FALLBACK_MYTHICAL = new Set([
+      151, 251, 385, 386, 489, 490, 491, 492, 493, 494, 647, 648, 649,
+      719, 720, 721, 801, 802, 807, 808, 809, 893, 1025
+    ]);
+
+    // 성능/타입/기술 차이가 있는 폼 및 전용 PokéAPI 스프라이트 ID
+    const POKEMON_FORMS = {
+      19:  [{ k: 'base', l: '관동의 모습' }, { k: 'alola', l: '알로라의 모습', s: 10091 }],
+      20:  [{ k: 'base', l: '관동의 모습' }, { k: 'alola', l: '알로라의 모습', s: 10092 }],
+      26:  [{ k: 'base', l: '관동의 모습' }, { k: 'alola', l: '알로라의 모습', s: 10100 }],
+      27:  [{ k: 'base', l: '관동의 모습' }, { k: 'alola', l: '알로라의 모습', s: 10101 }],
+      28:  [{ k: 'base', l: '관동의 모습' }, { k: 'alola', l: '알로라의 모습', s: 10102 }],
+      37:  [{ k: 'base', l: '관동의 모습' }, { k: 'alola', l: '알로라의 모습', s: 10103 }],
+      38:  [{ k: 'base', l: '관동의 모습' }, { k: 'alola', l: '알로라의 모습', s: 10104 }],
+      50:  [{ k: 'base', l: '관동의 모습' }, { k: 'alola', l: '알로라의 모습', s: 10105 }],
+      51:  [{ k: 'base', l: '관동의 모습' }, { k: 'alola', l: '알로라의 모습', s: 10106 }],
+      52:  [{ k: 'base', l: '관동의 모습' }, { k: 'alola', l: '알로라의 모습', s: 10107 }, { k: 'galar', l: '가라르의 모습', s: 10161 }],
+      53:  [{ k: 'base', l: '관동의 모습' }, { k: 'alola', l: '알로라의 모습', s: 10108 }],
+      58:  [{ k: 'base', l: '관동의 모습' }, { k: 'hisui', l: '히스이의 모습', s: 10229 }],
+      59:  [{ k: 'base', l: '관동의 모습' }, { k: 'hisui', l: '히스이의 모습', s: 10230 }],
+      74:  [{ k: 'base', l: '관동의 모습' }, { k: 'alola', l: '알로라의 모습', s: 10109 }],
+      75:  [{ k: 'base', l: '관동의 모습' }, { k: 'alola', l: '알로라의 모습', s: 10110 }],
+      76:  [{ k: 'base', l: '관동의 모습' }, { k: 'alola', l: '알로라의 모습', s: 10111 }],
+      77:  [{ k: 'base', l: '관동의 모습' }, { k: 'galar', l: '가라르의 모습', s: 10162 }],
+      78:  [{ k: 'base', l: '관동의 모습' }, { k: 'galar', l: '가라르의 모습', s: 10163 }],
+      79:  [{ k: 'base', l: '관동의 모습' }, { k: 'galar', l: '가라르의 모습', s: 10164 }],
+      80:  [{ k: 'base', l: '관동의 모습' }, { k: 'galar', l: '가라르의 모습', s: 10165 }],
+      83:  [{ k: 'base', l: '관동의 모습' }, { k: 'galar', l: '가라르의 모습', s: 10166 }],
+      88:  [{ k: 'base', l: '관동의 모습' }, { k: 'alola', l: '알로라의 모습', s: 10112 }],
+      89:  [{ k: 'base', l: '관동의 모습' }, { k: 'alola', l: '알로라의 모습', s: 10113 }],
+      100: [{ k: 'base', l: '관동의 모습' }, { k: 'hisui', l: '히스이의 모습', s: 10231 }],
+      101: [{ k: 'base', l: '관동의 모습' }, { k: 'hisui', l: '히스이의 모습', s: 10232 }],
+      103: [{ k: 'base', l: '관동의 모습' }, { k: 'alola', l: '알로라의 모습', s: 10114 }],
+      105: [{ k: 'base', l: '관동의 모습' }, { k: 'alola', l: '알로라의 모습', s: 10115 }],
+      110: [{ k: 'base', l: '관동의 모습' }, { k: 'galar', l: '가라르의 모습', s: 10167 }],
+      122: [{ k: 'base', l: '관동의 모습' }, { k: 'galar', l: '가라르의 모습', s: 10168 }],
+      128: [{ k: 'base', l: '관동의 모습' }, { k: 'paldea-c', l: '팔데아 (컴뱃종)', s: 10250 }, { k: 'paldea-b', l: '팔데아 (블레이즈종)', s: 10251 }, { k: 'paldea-a', l: '팔데아 (워터종)', s: 10252 }],
+      144: [{ k: 'base', l: '관동의 모습' }, { k: 'galar', l: '가라르의 모습', s: 10169 }],
+      145: [{ k: 'base', l: '관동의 모습' }, { k: 'galar', l: '가라르의 모습', s: 10170 }],
+      146: [{ k: 'base', l: '관동의 모습' }, { k: 'galar', l: '가라르의 모습', s: 10171 }],
+      157: [{ k: 'base', l: '성도의 모습' }, { k: 'hisui', l: '히스이의 모습', s: 10233 }],
+      194: [{ k: 'base', l: '성도의 모습' }, { k: 'paldea', l: '팔데아의 모습', s: 10253 }],
+      199: [{ k: 'base', l: '성도의 모습' }, { k: 'galar', l: '가라르의 모습', s: 10172 }],
+      211: [{ k: 'base', l: '성도의 모습' }, { k: 'hisui', l: '히스이의 모습', s: 10234 }],
+      215: [{ k: 'base', l: '성도의 모습' }, { k: 'hisui', l: '히스이의 모습', s: 10235 }],
+      222: [{ k: 'base', l: '성도의 모습' }, { k: 'galar', l: '가라르의 모습', s: 10173 }],
+      263: [{ k: 'base', l: '호연의 모습' }, { k: 'galar', l: '가라르의 모습', s: 10174 }],
+      264: [{ k: 'base', l: '호연의 모습' }, { k: 'galar', l: '가라르의 모습', s: 10175 }],
+      351: [{ k: 'base', l: '보통' }, { k: 'sunny', l: '태양의 모습', s: 10013 }, { k: 'rainy', l: '빗방울의 모습', s: 10014 }, { k: 'snowy', l: '설운의 모습', s: 10015 }],
+      386: [{ k: 'normal', l: '노말폼' }, { k: 'attack', l: '어택폼', s: 10001 }, { k: 'defense', l: '디펜스폼', s: 10002 }, { k: 'speed', l: '스피드폼', s: 10003 }],
+      413: [{ k: 'plant', l: '초목도롱' }, { k: 'sandy', l: '모래땅도롱', s: 10004 }, { k: 'trash', l: '슈레도롱', s: 10005 }],
+      479: [{ k: 'base', l: '일반' }, { k: 'heat', l: '히트로토무', s: 10008 }, { k: 'wash', l: '워시로토무', s: 10009 }, { k: 'frost', l: '프로스트로토무', s: 10010 }, { k: 'fan', l: '스핀로토무', s: 10011 }, { k: 'mow', l: '커트로토무', s: 10012 }],
+      487: [{ k: 'altered', l: '어나더폼' }, { k: 'origin', l: '오리진폼', s: 10007 }],
+      492: [{ k: 'land', l: '랜드폼' }, { k: 'sky', l: '스카이폼', s: 10006 }],
+      503: [{ k: 'base', l: '하나의 모습' }, { k: 'hisui', l: '히스이의 모습', s: 10236 }],
+      549: [{ k: 'base', l: '하나의 모습' }, { k: 'hisui', l: '히스이의 모습', s: 10237 }],
+      550: [{ k: 'red', l: '적색근의 모습' }, { k: 'blue', l: '청색근의 모습', s: 10016 }, { k: 'white', l: '백색근의 모습', s: 10247 }],
+      554: [{ k: 'base', l: '하나의 모습' }, { k: 'galar', l: '가라르의 모습', s: 10176 }],
+      555: [{ k: 'base', l: '하나 (노말)' }, { k: 'zen', l: '하나 (달마모드)', s: 10017 }, { k: 'galar', l: '가라르 (노말)', s: 10177 }, { k: 'galar-zen', l: '가라르 (달마모드)', s: 10178 }],
+      562: [{ k: 'base', l: '하나의 모습' }, { k: 'galar', l: '가라르의 모습', s: 10179 }],
+      570: [{ k: 'base', l: '하나의 모습' }, { k: 'hisui', l: '히스이의 모습', s: 10238 }],
+      571: [{ k: 'base', l: '하나의 모습' }, { k: 'hisui', l: '히스이의 모습', s: 10239 }],
+      618: [{ k: 'base', l: '하나의 모습' }, { k: 'galar', l: '가라르의 모습', s: 10180 }],
+      628: [{ k: 'base', l: '하나의 모습' }, { k: 'hisui', l: '히스이의 모습', s: 10240 }],
+      641: [{ k: 'incarnate', l: '화신폼' }, { k: 'therian', l: '영물폼', s: 10019 }],
+      642: [{ k: 'incarnate', l: '화신폼' }, { k: 'therian', l: '영물폼', s: 10020 }],
+      645: [{ k: 'incarnate', l: '화신폼' }, { k: 'therian', l: '영물폼', s: 10021 }],
+      646: [{ k: 'base', l: '큐레무' }, { k: 'white', l: '화이트큐레무', s: 10023 }, { k: 'black', l: '블랙큐레무', s: 10022 }],
+      647: [{ k: 'ordinary', l: '평소의 모습' }, { k: 'resolute', l: '각오의 모습', s: 10024 }],
+      648: [{ k: 'aria', l: '보이스폼' }, { k: 'pirouette', l: '스텝폼', s: 10018 }],
+      678: [{ k: 'male', l: '수컷의 모습' }, { k: 'female', l: '암컷의 모습', s: 10025 }],
+      681: [{ k: 'shield', l: '실드폼' }, { k: 'blade', l: '블레이드폼', s: 10026 }],
+      705: [{ k: 'base', l: '칼로스의 모습' }, { k: 'hisui', l: '히스이의 모습', s: 10241 }],
+      706: [{ k: 'base', l: '칼로스의 모습' }, { k: 'hisui', l: '히스이의 모습', s: 10242 }],
+      713: [{ k: 'base', l: '칼로스의 모습' }, { k: 'hisui', l: '히스이의 모습', s: 10243 }],
+      718: [{ k: '10', l: '10%폼', s: 10181 }, { k: '50', l: '50%폼' }, { k: 'complete', l: '퍼펙트폼', s: 10120 }],
+      720: [{ k: 'confined', l: '굴레에 갇힌' }, { k: 'unbound', l: '굴레를 벗어난', s: 10086 }],
+      724: [{ k: 'base', l: '알로라의 모습' }, { k: 'hisui', l: '히스이의 모습', s: 10244 }],
+      741: [{ k: 'baile', l: '이글이글스타일' }, { k: 'pom', l: '파칙파칙스타일', s: 10123 }, { k: 'pau', l: '훌라훌라스타일', s: 10124 }, { k: 'sensu', l: '하늘하늘스타일', s: 10125 }],
+      745: [{ k: 'midday', l: '한낮의 모습' }, { k: 'midnight', l: '한밤중의 모습', s: 10126 }, { k: 'dusk', l: '황혼의 모습', s: 10152 }],
+      746: [{ k: 'solo', l: '단독의 모습' }, { k: 'school', l: '군집의 모습', s: 10127 }],
+      800: [{ k: 'base', l: '네크로즈마' }, { k: 'dusk', l: '황혼의 갈기', s: 10155 }, { k: 'dawn', l: '새벽의 날개', s: 10156 }, { k: 'ultra', l: '울트라네크로즈마', s: 10157 }],
+      849: [{ k: 'amped', l: '하이한 모습' }, { k: 'low', l: '로우한 모습', s: 10184 }],
+      876: [{ k: 'male', l: '수컷의 모습' }, { k: 'female', l: '암컷의 모습', s: 10186 }],
+      888: [{ k: 'hero', l: '역전의 용사' }, { k: 'crowned', l: '검왕', s: 10188 }],
+      889: [{ k: 'hero', l: '역전의 용사' }, { k: 'crowned', l: '방패왕', s: 10189 }],
+      892: [{ k: 'single', l: '일격의 태세' }, { k: 'rapid', l: '연격의 태세', s: 10191 }],
+      898: [{ k: 'base', l: '버드렉스' }, { k: 'ice', l: '백마 탄 모습', s: 10193 }, { k: 'shadow', l: '흑마 탄 모습', s: 10194 }],
+      901: [{ k: 'base', l: '일반' }, { k: 'bloodmoon', l: '붉은 달', s: 10272 }],
+      905: [{ k: 'incarnate', l: '화신폼' }, { k: 'therian', l: '영물폼', s: 10249 }],
+      1017: [{ k: 'teal', l: '벽록의 가면' }, { k: 'wellspring', l: '우물의 가면', s: 10273 }, { k: 'hearthflame', l: '화덕의 가면', s: 10274 }, { k: 'cornerstone', l: '주춧돌의 가면', s: 10275 }],
+    };
+
+    // 기존 메가진화 48종 + Pokémon LEGENDS Z-A 신규 메가진화 전종 (도감 번호순 정렬)
+    const MEGA_LIST = [
+      { id: 'm-3', dex: 3, name: '메가이상해꽃', s: 10033 },
+      { id: 'm-6x', dex: 6, name: '메가리자몽X', s: 10034 },
+      { id: 'm-6y', dex: 6, name: '메가리자몽Y', s: 10035 },
+      { id: 'm-9', dex: 9, name: '메가거북왕', s: 10036 },
+      { id: 'm-15', dex: 15, name: '메가독침붕', s: 10090 },
+      { id: 'm-18', dex: 18, name: '메가피죤투', s: 10073 },
+      { id: 'm-26x', dex: 26, name: '메가라이츄X', s: 26 },
+      { id: 'm-26y', dex: 26, name: '메가라이츄Y', s: 26 },
+      { id: 'm-36', dex: 36, name: '메가픽시', s: 36 },
+      { id: 'm-65', dex: 65, name: '메가후딘', s: 10037 },
+      { id: 'm-71', dex: 71, name: '메가우츠보트', s: 71 },
+      { id: 'm-80', dex: 80, name: '메가야도란', s: 10071 },
+      { id: 'm-94', dex: 94, name: '메가팬텀', s: 10038 },
+      { id: 'm-115', dex: 115, name: '메가캥카', s: 10039 },
+      { id: 'm-121', dex: 121, name: '메가아쿠스타', s: 121 },
+      { id: 'm-127', dex: 127, name: '메가쁘사이저', s: 10040 },
+      { id: 'm-130', dex: 130, name: '메가갸라도스', s: 10041 },
+      { id: 'm-142', dex: 142, name: '메가프테라', s: 10042 },
+      { id: 'm-149', dex: 149, name: '메가망나뇽', s: 149 },
+      { id: 'm-150x', dex: 150, name: '메가뮤츠X', s: 10043 },
+      { id: 'm-150y', dex: 150, name: '메가뮤츠Y', s: 10044 },
+      { id: 'm-154', dex: 154, name: '메가메가니움', s: 154 },
+      { id: 'm-160', dex: 160, name: '메가장크로다일', s: 160 },
+      { id: 'm-181', dex: 181, name: '메가전룡', s: 10045 },
+      { id: 'm-208', dex: 208, name: '메가강철톤', s: 10072 },
+      { id: 'm-212', dex: 212, name: '메가핫삼', s: 10046 },
+      { id: 'm-214', dex: 214, name: '메가헤라크로스', s: 10047 },
+      { id: 'm-227', dex: 227, name: '메가무장조', s: 227 },
+      { id: 'm-229', dex: 229, name: '메가헬가', s: 10048 },
+      { id: 'm-248', dex: 248, name: '메가마기라스', s: 10049 },
+      { id: 'm-254', dex: 254, name: '메가나무킹', s: 10065 },
+      { id: 'm-257', dex: 257, name: '메가번치코', s: 10050 },
+      { id: 'm-260', dex: 260, name: '메가대짱이', s: 10064 },
+      { id: 'm-282', dex: 282, name: '메가가디안', s: 10051 },
+      { id: 'm-302', dex: 302, name: '메가깜까미', s: 10066 },
+      { id: 'm-303', dex: 303, name: '메가입치트', s: 10052 },
+      { id: 'm-306', dex: 306, name: '메가보스로라', s: 10053 },
+      { id: 'm-308', dex: 308, name: '메가요가램', s: 10054 },
+      { id: 'm-310', dex: 310, name: '메가썬더볼트', s: 10055 },
+      { id: 'm-319', dex: 319, name: '메가샤크니아', s: 10070 },
+      { id: 'm-323', dex: 323, name: '메가폭타', s: 10087 },
+      { id: 'm-334', dex: 334, name: '메가파비코리', s: 10067 },
+      { id: 'm-354', dex: 354, name: '메가다크펫', s: 10056 },
+      { id: 'm-358', dex: 358, name: '메가치렁', s: 358 },
+      { id: 'm-359', dex: 359, name: '메가앱솔', s: 10057 },
+      { id: 'm-359z', dex: 359, name: '메가앱솔Z', s: 359 },
+      { id: 'm-362', dex: 362, name: '메가얼음귀신', s: 10074 },
+      { id: 'm-373', dex: 373, name: '메가보만다', s: 10089 },
+      { id: 'm-376', dex: 376, name: '메가메타그로스', s: 10076 },
+      { id: 'm-380', dex: 380, name: '메가라티아스', s: 10062 },
+      { id: 'm-381', dex: 381, name: '메가라티오스', s: 10063 },
+      { id: 'm-384', dex: 384, name: '메가레쿠쟈', s: 10079 },
+      { id: 'm-398', dex: 398, name: '메가찌르호크', s: 398 },
+      { id: 'm-428', dex: 428, name: '메가이어롭', s: 10088 },
+      { id: 'm-445', dex: 445, name: '메가한카리아스', s: 10058 },
+      { id: 'm-445z', dex: 445, name: '메가한카리아스Z', s: 445 },
+      { id: 'm-448', dex: 448, name: '메가루카리오', s: 10059 },
+      { id: 'm-448z', dex: 448, name: '메가루카리오Z', s: 448 },
+      { id: 'm-460', dex: 460, name: '메가눈설왕', s: 10060 },
+      { id: 'm-475', dex: 475, name: '메가엘레이드', s: 10068 },
+      { id: 'm-478', dex: 478, name: '메가눈여아', s: 478 },
+      { id: 'm-485', dex: 485, name: '메가히드런', s: 485 },
+      { id: 'm-491', dex: 491, name: '메가다크라이', s: 491 },
+      { id: 'm-500', dex: 500, name: '메가염무왕', s: 500 },
+      { id: 'm-530', dex: 530, name: '메가몰드류', s: 530 },
+      { id: 'm-531', dex: 531, name: '메가다부니', s: 10069 },
+      { id: 'm-545', dex: 545, name: '메가펜드라', s: 545 },
+      { id: 'm-560', dex: 560, name: '메가곤율거니', s: 560 },
+      { id: 'm-604', dex: 604, name: '메가저리더프', s: 604 },
+      { id: 'm-609', dex: 609, name: '메가샹델라', s: 609 },
+      { id: 'm-623', dex: 623, name: '메가골루그', s: 623 },
+      { id: 'm-652', dex: 652, name: '메가브리가론', s: 652 },
+      { id: 'm-655', dex: 655, name: '메가마폭시', s: 655 },
+      { id: 'm-658', dex: 658, name: '메가개굴닌자', s: 658 },
+      { id: 'm-668', dex: 668, name: '메가화염레오', s: 668 },
+      { id: 'm-670', dex: 670, name: '메가플라엣테', s: 670 },
+      { id: 'm-678', dex: 678, name: '메가냐오닉스', s: 678 },
+      { id: 'm-687', dex: 687, name: '메가칼라마네로', s: 687 },
+      { id: 'm-689', dex: 689, name: '메가거북손데스', s: 689 },
+      { id: 'm-691', dex: 691, name: '메가드래캄', s: 691 },
+      { id: 'm-701', dex: 701, name: '메가루차불', s: 701 },
+      { id: 'm-718', dex: 718, name: '메가지가르데', s: 718 },
+      { id: 'm-719', dex: 719, name: '메가디안시', s: 10075 },
+      { id: 'm-740', dex: 740, name: '메가모단케', s: 740 },
+      { id: 'm-768', dex: 768, name: '메가갑주무사', s: 768 },
+      { id: 'm-780', dex: 780, name: '메가할비롱', s: 780 },
+      {
+        id: 'm-801',
+        dex: 801,
+        name: '메가마기아나',
+        s: 801,
+        forms: [
+          { k: 'base', l: '일반', s: 801 },
+          { k: 'original', l: '500년 전의 색', s: 10147 },
+        ],
+      },
+      { id: 'm-807', dex: 807, name: '메가제라오라', s: 807 },
+      { id: 'm-870', dex: 870, name: '메가대여르', s: 870 },
+      { id: 'm-952', dex: 952, name: '메가스코빌런', s: 952 },
+      { id: 'm-970', dex: 970, name: '메가킬라플로르', s: 970 },
+      {
+        id: 'm-978',
+        dex: 978,
+        name: '메가싸리용',
+        s: 978,
+        forms: [
+          { k: 'curly', l: '젖힌 모습', s: 978 },
+          { k: 'droopy', l: '늘어진 모습', s: 10258 },
+          { k: 'stretchy', l: '뻗은 모습', s: 10259 },
+        ],
+      },
+      { id: 'm-998', dex: 998, name: '메가드닐레이브', s: 998 },
+    ].sort((a, b) => a.dex - b.dex);
+
+    const PRIMAL_LIST = [
+      { id: 'p-382', dex: 382, name: '원시가이오가', s: 10077 },
+      { id: 'p-383', dex: 383, name: '원시그란돈', s: 10078 },
+    ];
+
+    const STATE_STYLE = {
+      0: { cls: 'bg-white dark:bg-slate-950 border-slate-300 dark:border-slate-600 text-transparent hover:border-slate-400', symbol: '', label: '빈칸' },
+      1: { cls: 'bg-emerald-500 border-emerald-600 dark:border-emerald-400 text-white', symbol: '✓', label: '완료' },
+      2: { cls: 'bg-amber-400 border-amber-500 dark:border-amber-300 text-slate-900', symbol: '△', label: '미출시' },
+      3: { cls: 'bg-slate-600 border-slate-700 dark:bg-slate-700 dark:border-slate-500 text-slate-100', symbol: '✕', label: '제외' },
+    };
+
+    function getVisualState(states) {
+      if (!states || states.length === 0) return 'default';
+      if (states.includes(2)) return 'yellow';
+      if (states.every((s) => s === 3)) return 'gray';
+      if (!states.includes(0) && states.some((s) => s === 1)) return 'green';
+      return 'default';
+    }
+
+    function getRowClass(vis) {
+      switch (vis) {
+        case 'yellow': return 'bg-amber-50/90 dark:bg-amber-950/35 border-amber-300 dark:border-amber-700/80';
+        case 'gray': return 'bg-slate-200/90 dark:bg-slate-800/90 border-slate-300 dark:border-slate-700 row-dimmed';
+        case 'green': return 'bg-emerald-50/90 dark:bg-emerald-950/35 border-emerald-300 dark:border-emerald-700/80';
+        default: return 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700';
+      }
+    }
+
+    let currentLeague = 'great';
+    let leagueStores = { great: {}, ultra: {} };
+    let namesMap = {};
+    let metaMap = {};
+    let expandedSet = new Set();
+    let currentSection = 'pokedex';
+    let currentRegional = 'alola';
+    let currentRegion = '1';
+    let currentStatusFilter = -1;
+    let currentBrush = 'gesture';
+    let searchQuery = '';
+    let isFetchingNames = false;
+
+    const padId = (id) => String(id).padStart(4, '0');
+    const getSpriteUrl = (id) => `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${id}.png`;
+
+    function getActiveMap() { return leagueStores[currentLeague]; }
+    function getStateVal(key) {
+      const v = getActiveMap()[key];
+      return v === 1 || v === 2 || v === 3 ? v : 0;
+    }
+    function saveLeagueState(league) {
+      try { localStorage.setItem(STORAGE_KEYS[league], JSON.stringify(leagueStores[league])); } catch (e) {}
+    }
+    function saveNamesMeta() {
+      try {
+        localStorage.setItem(STORAGE_NAMES, JSON.stringify(namesMap));
+        localStorage.setItem(STORAGE_META, JSON.stringify(metaMap));
+      } catch (e) {}
+    }
+
+    function loadAllData() {
+      for (const lg of ['great', 'ultra']) {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(STORAGE_KEYS[lg]) || '{}');
+          leagueStores[lg] = parsed && typeof parsed === 'object' ? parsed : {};
+        } catch (e) { leagueStores[lg] = {}; }
+      }
+      try { namesMap = JSON.parse(localStorage.getItem(STORAGE_NAMES) || '{}') || {}; } catch (e) { namesMap = {}; }
+      try { metaMap = JSON.parse(localStorage.getItem(STORAGE_META) || '{}') || {}; } catch (e) { metaMap = {}; }
+
+      let theme = 'dark';
+      try { theme = localStorage.getItem(STORAGE_THEME) || 'dark'; } catch (e) {}
+      if (theme === 'dark') {
+        document.documentElement.classList.add('dark');
+        document.getElementById('themeIcon').textContent = '☀️';
+      } else {
+        document.documentElement.classList.remove('dark');
+        document.getElementById('themeIcon').textContent = '🌙';
+      }
+    }
+
+    function isLegendary(id) {
+      if (metaMap[id] && typeof metaMap[id].legendary === 'boolean') return metaMap[id].legendary;
+      return FALLBACK_LEGENDARY.has(Number(id));
+    }
+    function isMythical(id) {
+      if (metaMap[id] && typeof metaMap[id].mythical === 'boolean') return metaMap[id].mythical;
+      return FALLBACK_MYTHICAL.has(Number(id));
+    }
+
+    function setStateVal(key, val) {
+      const map = getActiveMap();
+      if (val === 0) delete map[key];
+      else map[key] = Number(val);
+      saveLeagueState(currentLeague);
+      updateBoxDOM(key);
+
+      if (key.startsWith('m-') || key.startsWith('p-')) {
+        const parts = key.split('-');
+        const megaId = `${parts[0]}-${parts[1]}`;
+        if (parts[2] === 'cover') {
+          updateMegaParentRowColor(megaId);
+        } else if (parts.length >= 4) {
+          const formKey = parts.slice(2, -1).join('-');
+          updateMegaSubRowColor(megaId, formKey);
+        } else {
+          updateMegaRowColor(megaId);
+        }
+      } else {
+        const parts = key.split('-');
+        const dexId = Number(parts[0]);
+        if (POKEMON_FORMS[dexId]) {
+          if (parts[1] === 'cover') updateParentRowColor(dexId);
+          else {
+            const formKey = parts.slice(1, -1).join('-');
+            updateSubRowColor(dexId, formKey);
+          }
+        } else {
+          updateSimpleRowColor(dexId);
+        }
+      }
+      updateDashboard();
+      if (currentStatusFilter !== -1) renderGrid();
+    }
+
+    function updateBoxDOM(key) {
+      const btn = document.getElementById(`box-${key}`);
+      if (!btn) return;
+      const st = getStateVal(key);
+      const style = STATE_STYLE[st];
+      const compact = btn.dataset.compact === '1';
+      btn.className = `check-box no-select ${compact ? 'w-7 h-7 text-xs' : 'w-8 h-8 text-sm'} rounded-lg border-2 flex items-center justify-center font-extrabold transition-all active:scale-95 ${style.cls}`;
+      btn.textContent = style.symbol;
+    }
+
+    function updateSimpleRowColor(id) {
+      const row = document.getElementById(`row-${id}`);
+      if (!row) return;
+      const vis = getVisualState([getStateVal(`${id}-n`), getStateVal(`${id}-s`)]);
+      row.className = `rounded-xl border px-3 py-2 flex items-center justify-between gap-2 transition-all duration-200 ${getRowClass(vis)}`;
+    }
+    function updateSubRowColor(id, formKey) {
+      const row = document.getElementById(`subrow-${id}-${formKey}`);
+      if (!row) return;
+      const vis = getVisualState([getStateVal(`${id}-${formKey}-n`), getStateVal(`${id}-${formKey}-s`)]);
+      row.className = `rounded-lg border px-2.5 py-1.5 flex items-center justify-between gap-2 transition-all duration-200 ${getRowClass(vis)}`;
+    }
+    function updateParentRowColor(id) {
+      const row = document.getElementById(`parentrow-${id}`);
+      if (!row) return;
+      const vis = getVisualState([getStateVal(`${id}-cover`)]);
+      row.className = `rounded-xl border px-3 py-2 flex items-center justify-between gap-2 transition-all duration-200 ${getRowClass(vis)}`;
+    }
+    function updateMegaRowColor(megaId) {
+      const row = document.getElementById(`row-${megaId}`);
+      if (!row) return;
+      const vis = getVisualState([getStateVal(`${megaId}-n`)]);
+      row.className = `rounded-xl border px-3 py-2 flex items-center justify-between gap-2 transition-all duration-200 ${getRowClass(vis)}`;
+    }
+    function updateMegaParentRowColor(megaId) {
+      const row = document.getElementById(`parentrow-${megaId}`);
+      if (!row) return;
+      const vis = getVisualState([getStateVal(`${megaId}-cover`)]);
+      row.className = `rounded-xl border px-3 py-2 flex items-center justify-between gap-2 transition-all duration-200 ${getRowClass(vis)}`;
+    }
+    function updateMegaSubRowColor(megaId, formKey) {
+      const row = document.getElementById(`subrow-${megaId}-${formKey}`);
+      if (!row) return;
+      const vis = getVisualState([getStateVal(`${megaId}-${formKey}-n`)]);
+      row.className = `rounded-lg border px-2.5 py-1.5 flex items-center justify-between gap-2 transition-all duration-200 ${getRowClass(vis)}`;
+    }
+
+    // 통합 포인터 상태 머신: 1탭 ✓ 토글(기존 마크 해제), 500ms 더블탭 ✕ 토글, 450ms 꾹 누르기 △ 토글 (무음)
+    function bindBoxGesture(btn) {
+      const key = btn.dataset.key;
+      let pressTimer = null;
+      let singleTimer = null;
+      let lastTapTime = 0;
+      let startX = 0;
+      let startY = 0;
+      let moved = false;
+      let longPressed = false;
+
+      const clearPress = () => {
+        if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
+      };
+
+      const applyAction = (mode) => {
+        const cur = getStateVal(key);
+        if (currentBrush !== 'gesture') {
+          const target = Number(currentBrush);
+          setStateVal(key, cur === target ? 0 : target);
+          return;
+        }
+        if (mode === 'long') {
+          setStateVal(key, cur === 2 ? 0 : 2);
+          if (navigator.vibrate) { try { navigator.vibrate(20); } catch (e) {} }
+          return;
+        }
+        if (mode === 'double') {
+          setStateVal(key, cur === 3 ? 0 : 3);
+          return;
+        }
+        setStateVal(key, cur !== 0 ? 0 : 1);
+      };
+
+      btn.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        startX = e.clientX;
+        startY = e.clientY;
+        moved = false;
+        longPressed = false;
+        clearPress();
+        pressTimer = setTimeout(() => {
+          longPressed = true;
+          clearTimeout(singleTimer);
+          singleTimer = null;
+          lastTapTime = 0;
+          applyAction('long');
+        }, 450);
+      });
+
+      btn.addEventListener('pointermove', (e) => {
+        if (!pressTimer) return;
+        if (Math.hypot(e.clientX - startX, e.clientY - startY) > 10) {
+          moved = true;
+          clearPress();
+        }
+      });
+
+      btn.addEventListener('pointerup', () => {
+        clearPress();
+        if (longPressed || moved) return;
+        if (currentBrush !== 'gesture') {
+          applyAction('brush');
+          return;
+        }
+        const now = Date.now();
+        if (lastTapTime && now - lastTapTime <= 500) {
+          clearTimeout(singleTimer);
+          singleTimer = null;
+          lastTapTime = 0;
+          applyAction('double');
+        } else {
+          lastTapTime = now;
+          clearTimeout(singleTimer);
+          singleTimer = setTimeout(() => {
+            singleTimer = null;
+            lastTapTime = 0;
+            applyAction('single');
+          }, 260);
+        }
+      });
+
+      btn.addEventListener('pointercancel', clearPress);
+      btn.addEventListener('pointerleave', clearPress);
+      btn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); });
+      btn.addEventListener('dblclick', (e) => { e.preventDefault(); e.stopPropagation(); });
+      btn.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); });
+    }
+
+    function boxHTML(key, label, compact = false) {
+      const st = getStateVal(key);
+      const style = STATE_STYLE[st];
+      return `<button type="button" id="box-${key}" data-key="${key}" data-compact="${compact ? '1' : '0'}" title="${label} · ${style.label}"
+        class="check-box no-select ${compact ? 'w-7 h-7 text-xs' : 'w-8 h-8 text-sm'} rounded-lg border-2 flex items-center justify-center font-extrabold transition-all active:scale-95 ${style.cls}">${style.symbol}</button>`;
+    }
+
+    function createPokemonCardHTML(id) {
+      const name = namesMap[id] || `No.${padId(id)}`;
+      const forms = POKEMON_FORMS[id];
+
+      if (!forms) {
+        const vis = getVisualState([getStateVal(`${id}-n`), getStateVal(`${id}-s`)]);
+        return `
+          <div id="row-${id}" class="rounded-xl border px-3 py-2 flex items-center justify-between gap-2 transition-all duration-200 ${getRowClass(vis)}">
+            <div class="flex items-center gap-2.5 min-w-0 flex-1">
+              <img src="${getSpriteUrl(id)}" alt="${name}" loading="lazy" class="w-9 h-9 object-contain shrink-0 sprite-pixel"
+                onerror="this.onerror=null;this.src='https://placehold.co/48x48/1e293b/94a3b8?text=${padId(id)}'" />
+              <div class="min-w-0">
+                <p class="text-[10px] font-mono font-bold text-slate-400 leading-none">#${padId(id)}</p>
+                <p data-name-id="${id}" class="text-sm font-bold truncate mt-0.5">${name}</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              ${boxHTML(`${id}-n`, `${name} 일반`)}
+              ${boxHTML(`${id}-s`, `${name} 그림자`)}
+            </div>
+          </div>
+        `;
+      }
+
+      const isOpen = expandedSet.has(id) || searchQuery.trim().length > 0;
+      const coverVis = getVisualState([getStateVal(`${id}-cover`)]);
+      const subRows = forms.map((f) => {
+        const subVis = getVisualState([getStateVal(`${id}-${f.k}-n`), getStateVal(`${id}-${f.k}-s`)]);
+        const spId = f.s || id;
+        return `
+          <div id="subrow-${id}-${f.k}" class="rounded-lg border px-2.5 py-1.5 flex items-center justify-between gap-2 transition-all duration-200 ${getRowClass(subVis)}">
+            <div class="flex items-center gap-2 min-w-0">
+              <img src="${getSpriteUrl(spId)}" alt="${f.l}" loading="lazy" class="w-7 h-7 object-contain shrink-0 sprite-pixel"
+                onerror="this.onerror=null;this.src='${getSpriteUrl(id)}'" />
+              <span class="text-xs font-semibold text-slate-700 dark:text-slate-200 truncate">${f.l}</span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              ${boxHTML(`${id}-${f.k}-n`, `${f.l} 일반`, true)}
+              ${boxHTML(`${id}-${f.k}-s`, `${f.l} 그림자`, true)}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="space-y-1">
+          <div id="parentrow-${id}" class="rounded-xl border px-3 py-2 flex items-center justify-between gap-2 transition-all duration-200 ${getRowClass(coverVis)}">
+            <div class="flex items-center gap-2.5 min-w-0 flex-1">
+              <img src="${getSpriteUrl(id)}" alt="${name}" loading="lazy" class="w-9 h-9 object-contain shrink-0 sprite-pixel"
+                onerror="this.onerror=null;this.src='https://placehold.co/48x48/1e293b/94a3b8?text=${padId(id)}'" />
+              <div class="min-w-0">
+                <p class="text-[10px] font-mono font-bold text-slate-400 leading-none">#${padId(id)} · <span class="text-indigo-500">${forms.length}폼</span></p>
+                <p data-name-id="${id}" class="text-sm font-bold truncate mt-0.5">${name}</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" data-toggle-id="${id}" class="toggle-forms-btn px-2 h-8 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition">
+                ${isOpen ? '▴' : '▾'}
+              </button>
+              ${boxHTML(`${id}-cover`, `${name} 표지 완료`)}
+            </div>
+          </div>
+          <div id="forms-${id}" class="${isOpen ? '' : 'hidden'} pl-3 space-y-1 border-l-2 border-indigo-200 dark:border-indigo-900/70 ml-3">
+            ${subRows}
+          </div>
+        </div>
+      `;
+    }
+
+    function createRegionalCardHTML(item) {
+      const { id, f } = item;
+      const name = namesMap[id] || `No.${padId(id)}`;
+      const vis = getVisualState([getStateVal(`${id}-${f.k}-n`), getStateVal(`${id}-${f.k}-s`)]);
+      const spId = f.s || id;
+      return `
+        <div id="subrow-${id}-${f.k}" class="rounded-xl border px-3 py-2 flex items-center justify-between gap-2 transition-all duration-200 ${getRowClass(vis)}">
+          <div class="flex items-center gap-2.5 min-w-0 flex-1">
+            <img src="${getSpriteUrl(spId)}" alt="${name} ${f.l}" loading="lazy" class="w-9 h-9 object-contain shrink-0 sprite-pixel"
+              onerror="this.onerror=null;this.src='${getSpriteUrl(id)}'" />
+            <div class="min-w-0">
+              <p class="text-[10px] font-mono font-bold text-slate-400 leading-none">#${padId(id)} · ${f.l}</p>
+              <p data-name-id="${id}" class="text-sm font-bold truncate mt-0.5">${name}</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            ${boxHTML(`${id}-${f.k}-n`, `${name} ${f.l} 일반`)}
+            ${boxHTML(`${id}-${f.k}-s`, `${name} ${f.l} 그림자`)}
+          </div>
+        </div>
+      `;
+    }
+
+    function createMegaCardHTML(m) {
+      const spId = m.s || m.dex;
+      if (!m.forms) {
+        const vis = getVisualState([getStateVal(`${m.id}-n`)]);
+        return `
+          <div id="row-${m.id}" class="rounded-xl border px-3 py-2 flex items-center justify-between gap-2 transition-all duration-200 ${getRowClass(vis)}">
+            <div class="flex items-center gap-2.5 min-w-0 flex-1">
+              <img src="${getSpriteUrl(spId)}" alt="${m.name}" loading="lazy" class="w-9 h-9 object-contain shrink-0 sprite-pixel"
+                onerror="this.onerror=null;this.src='${getSpriteUrl(m.dex)}'" />
+              <div class="min-w-0">
+                <p class="text-[10px] font-mono font-bold text-slate-400 leading-none">#${padId(m.dex)}</p>
+                <p class="text-sm font-bold truncate mt-0.5">${m.name}</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              ${boxHTML(`${m.id}-n`, `${m.name} 일반`)}
+            </div>
+          </div>
+        `;
+      }
+
+      const isOpen = expandedSet.has(m.id) || searchQuery.trim().length > 0;
+      const coverVis = getVisualState([getStateVal(`${m.id}-cover`)]);
+      const subRows = m.forms.map((f) => {
+        const subVis = getVisualState([getStateVal(`${m.id}-${f.k}-n`)]);
+        const subSpId = f.s || spId;
+        return `
+          <div id="subrow-${m.id}-${f.k}" class="rounded-lg border px-2.5 py-1.5 flex items-center justify-between gap-2 transition-all duration-200 ${getRowClass(subVis)}">
+            <div class="flex items-center gap-2 min-w-0">
+              <img src="${getSpriteUrl(subSpId)}" alt="${m.name} ${f.l}" loading="lazy" class="w-7 h-7 object-contain shrink-0 sprite-pixel"
+                onerror="this.onerror=null;this.src='${getSpriteUrl(m.dex)}'" />
+              <span class="text-xs font-semibold text-slate-700 dark:text-slate-200 truncate">${f.l}</span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              ${boxHTML(`${m.id}-${f.k}-n`, `${m.name} ${f.l} 일반`, true)}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="space-y-1">
+          <div id="parentrow-${m.id}" class="rounded-xl border px-3 py-2 flex items-center justify-between gap-2 transition-all duration-200 ${getRowClass(coverVis)}">
+            <div class="flex items-center gap-2.5 min-w-0 flex-1">
+              <img src="${getSpriteUrl(spId)}" alt="${m.name}" loading="lazy" class="w-9 h-9 object-contain shrink-0 sprite-pixel"
+                onerror="this.onerror=null;this.src='${getSpriteUrl(m.dex)}'" />
+              <div class="min-w-0">
+                <p class="text-[10px] font-mono font-bold text-slate-400 leading-none">#${padId(m.dex)} · <span class="text-indigo-500">${m.forms.length}폼</span></p>
+                <p class="text-sm font-bold truncate mt-0.5">${m.name}</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" data-toggle-mega-id="${m.id}" class="toggle-mega-forms-btn px-2 h-8 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition">
+                ${isOpen ? '▴' : '▾'}
+              </button>
+              ${boxHTML(`${m.id}-cover`, `${m.name} 표지 완료`)}
+            </div>
+          </div>
+          <div id="mega-forms-${m.id}" class="${isOpen ? '' : 'hidden'} pl-3 space-y-1 border-l-2 border-indigo-200 dark:border-indigo-900/70 ml-3">
+            ${subRows}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSectionHTML(title, subtitle, items, variant = 'normal') {
+      if (!items || !items.length) return '';
+      const isMega = variant === 'mega';
+      const isRegional = variant === 'regional';
+      const hdrCls = {
+        normal: 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900',
+        legendary: 'border-amber-300/80 dark:border-amber-700/70 bg-amber-50/80 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200',
+        mythical: 'border-purple-300/80 dark:border-purple-700/70 bg-purple-50/80 dark:bg-purple-950/40 text-purple-900 dark:text-purple-200',
+        mega: 'border-indigo-300/80 dark:border-indigo-700/70 bg-indigo-50/80 dark:bg-indigo-950/40 text-indigo-900 dark:text-indigo-200',
+        regional: 'border-sky-300/80 dark:border-sky-700/70 bg-sky-50/80 dark:bg-sky-950/40 text-sky-900 dark:text-sky-200',
+      }[variant];
+      const colHdr = `
+        <div class="flex items-center justify-between px-3 py-1 text-[10px] font-bold text-slate-400">
+          <span>포켓몬</span>
+          <div class="flex items-center gap-1.5">
+            <span class="w-8 text-center">일반</span>
+            ${isMega ? '' : '<span class="w-8 text-center text-purple-500">그림자</span>'}
+          </div>
+        </div>
+      `;
+      const cards = isMega
+        ? items.map(createMegaCardHTML).join('')
+        : isRegional
+          ? items.map(createRegionalCardHTML).join('')
+          : items.map(createPokemonCardHTML).join('');
+
+      return `
+        <div class="space-y-2">
+          <div class="flex items-center justify-between px-4 py-2 rounded-2xl border ${hdrCls}">
+            <div class="flex items-center gap-2">
+              <h2 class="text-sm font-extrabold">${title}</h2>
+              ${subtitle ? `<span class="text-xs opacity-70">${subtitle}</span>` : ''}
+            </div>
+            <span class="text-xs font-bold px-2.5 py-0.5 rounded-lg bg-black/5 dark:bg-white/10">${items.length}종</span>
+          </div>
+          <div class="grid grid-cols-1 xl:grid-cols-2 2xl:grid-cols-3 gap-x-3">
+            <div>${colHdr}</div>
+            <div class="hidden xl:block">${colHdr}</div>
+            <div class="hidden 2xl:block">${colHdr}</div>
+          </div>
+          <div class="grid grid-cols-1 xl:grid-cols-2 2xl:grid-cols-3 gap-2 items-start">
+            ${cards}
+          </div>
+        </div>
+      `;
+    }
+
+    function matchesPokemonFilter(id) {
+      const q = searchQuery.trim().toLowerCase();
+      if (q) {
+        const name = (namesMap[id] || '').toLowerCase();
+        const formHit = (POKEMON_FORMS[id] || []).some((f) => f.l.toLowerCase().includes(q));
+        if (!padId(id).includes(q) && !String(id).includes(q) && !name.includes(q) && !formHit) return false;
+      }
+      if (currentStatusFilter === -1) return true;
+      const forms = POKEMON_FORMS[id];
+      if (forms) {
+        return getStateVal(`${id}-cover`) === currentStatusFilter ||
+          forms.some((f) => getStateVal(`${id}-${f.k}-n`) === currentStatusFilter || getStateVal(`${id}-${f.k}-s`) === currentStatusFilter);
+      }
+      return getStateVal(`${id}-n`) === currentStatusFilter || getStateVal(`${id}-s`) === currentStatusFilter;
+    }
+
+    function matchesMegaFilter(m) {
+      const q = searchQuery.trim().toLowerCase();
+      if (q) {
+        const formHit = (m.forms || []).some((f) => f.l.toLowerCase().includes(q));
+        if (!m.name.toLowerCase().includes(q) && !padId(m.dex).includes(q) && !String(m.dex).includes(q) && !formHit) {
+          return false;
+        }
+      }
+      if (currentStatusFilter === -1) return true;
+      if (m.forms) {
+        return getStateVal(`${m.id}-cover`) === currentStatusFilter ||
+          m.forms.some((f) => getStateVal(`${m.id}-${f.k}-n`) === currentStatusFilter);
+      }
+      return getStateVal(`${m.id}-n`) === currentStatusFilter;
+    }
+
+    function getRegionalItems(regionKey) {
+      const items = [];
+      for (const [idStr, forms] of Object.entries(POKEMON_FORMS)) {
+        const id = Number(idStr);
+        for (const f of forms) {
+          if (f.k === regionKey || f.k.startsWith(regionKey + '-')) {
+            items.push({ id, f });
+          }
+        }
+      }
+      return items.sort((a, b) => a.id - b.id);
+    }
+
+    function renderGrid() {
+      const grid = document.getElementById('contentGrid');
+      const empty = document.getElementById('emptyState');
+      document.getElementById('regionCard').classList.toggle('hidden', currentSection !== 'pokedex');
+
+      if (currentSection === 'mega') {
+        const mList = MEGA_LIST.filter(matchesMegaFilter);
+        const pList = PRIMAL_LIST.filter(matchesMegaFilter);
+        if (!mList.length && !pList.length) { grid.innerHTML = ''; empty.classList.remove('hidden'); return; }
+        empty.classList.add('hidden');
+        grid.innerHTML =
+          renderSectionHTML('◆ 메가진화', '그림자 없음 · 일반 1칸 · 전종 포함', mList, 'mega') +
+          renderSectionHTML('◆ 원시회귀', '그림자 없음 · 일반 1칸', pList, 'mega');
+        attachRowEvents(grid);
+        return;
+      }
+
+      if (currentSection === 'regional') {
+        const q = searchQuery.trim().toLowerCase();
+        const items = getRegionalItems(currentRegional).filter(({ id, f }) => {
+          const name = (namesMap[id] || '').toLowerCase();
+          if (q && !padId(id).includes(q) && !String(id).includes(q) && !name.includes(q) && !f.l.toLowerCase().includes(q)) return false;
+          if (currentStatusFilter !== -1) {
+            return getStateVal(`${id}-${f.k}-n`) === currentStatusFilter || getStateVal(`${id}-${f.k}-s`) === currentStatusFilter;
+          }
+          return true;
+        });
+        if (!items.length) { grid.innerHTML = ''; empty.classList.remove('hidden'); return; }
+        empty.classList.add('hidden');
+        grid.innerHTML = renderSectionHTML(`◆ ${REGIONAL_LABELS[currentRegional]}`, '리전폼 모아보기', items, 'regional');
+        attachRowEvents(grid);
+        return;
+      }
+
+      if (currentSection === 'legendary') {
+        const leg = [];
+        for (let id = 1; id <= TOTAL_POKEMON; id++) {
+          if (!matchesPokemonFilter(id)) continue;
+          if (isLegendary(id) && !isMythical(id)) leg.push(id);
+        }
+        if (!leg.length) { grid.innerHTML = ''; empty.classList.remove('hidden'); return; }
+        empty.classList.add('hidden');
+        grid.innerHTML = renderSectionHTML('★ 전설의 포켓몬', '전국도감 전체', leg, 'legendary');
+        attachRowEvents(grid);
+        return;
+      }
+
+      if (currentSection === 'mythical') {
+        const myth = [];
+        for (let id = 1; id <= TOTAL_POKEMON; id++) {
+          if (!matchesPokemonFilter(id)) continue;
+          if (isMythical(id)) myth.push(id);
+        }
+        if (!myth.length) { grid.innerHTML = ''; empty.classList.remove('hidden'); return; }
+        empty.classList.add('hidden');
+        grid.innerHTML = renderSectionHTML('✦ 환상의 포켓몬', '전국도감 전체', myth, 'mythical');
+        attachRowEvents(grid);
+        return;
+      }
+
+      const reg = REGIONS.find((r) => r.id === currentRegion) || REGIONS[0];
+      const normalIds = [], legIds = [], mythIds = [];
+      for (let id = reg.start; id <= reg.end; id++) {
+        if (!matchesPokemonFilter(id)) continue;
+        if (isMythical(id)) mythIds.push(id);
+        else if (isLegendary(id)) legIds.push(id);
+        else normalIds.push(id);
+      }
+      if (!normalIds.length && !legIds.length && !mythIds.length) { grid.innerHTML = ''; empty.classList.remove('hidden'); return; }
+      empty.classList.add('hidden');
+
+      let html = '';
+      const CHUNK = 30;
+      for (let i = 0; i < normalIds.length; i += CHUNK) {
+        const chunk = normalIds.slice(i, i + CHUNK);
+        html += renderSectionHTML(`No.${padId(chunk[0])} ~ No.${padId(chunk[chunk.length - 1])}`, `${reg.short} · 구간 ${Math.floor(i / CHUNK) + 1}`, chunk, 'normal');
+      }
+      if (legIds.length) html += renderSectionHTML('★ 전설의 포켓몬', reg.short, legIds, 'legendary');
+      if (mythIds.length) html += renderSectionHTML('✦ 환상의 포켓몬', reg.short, mythIds, 'mythical');
+
+      grid.innerHTML = html;
+      attachRowEvents(grid);
+    }
+
+    function attachRowEvents(grid) {
+      grid.querySelectorAll('.check-box').forEach(bindBoxGesture);
+      grid.querySelectorAll('.toggle-forms-btn').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const id = Number(btn.dataset.toggleId);
+          const panel = document.getElementById(`forms-${id}`);
+          if (!panel) return;
+          if (expandedSet.has(id)) { expandedSet.delete(id); panel.classList.add('hidden'); btn.textContent = '▾'; }
+          else { expandedSet.add(id); panel.classList.remove('hidden'); btn.textContent = '▴'; }
+        });
+      });
+      grid.querySelectorAll('.toggle-mega-forms-btn').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const megaId = btn.dataset.toggleMegaId;
+          const panel = document.getElementById(`mega-forms-${megaId}`);
+          if (!panel) return;
+          if (expandedSet.has(megaId)) { expandedSet.delete(megaId); panel.classList.add('hidden'); btn.textContent = '▾'; }
+          else { expandedSet.add(megaId); panel.classList.remove('hidden'); btn.textContent = '▴'; }
+        });
+      });
+    }
+
+    function updateDashboard() {
+      const shadowCard = document.getElementById('shadowDashCard');
+      if (currentSection === 'mega') {
+        shadowCard.classList.add('hidden');
+        const all = [...MEGA_LIST, ...PRIMAL_LIST];
+        let totalCount = 0, done = 0, un = 0, ex = 0;
+        all.forEach((m) => {
+          const keys = m.forms ? m.forms.map((f) => `${m.id}-${f.k}-n`) : [`${m.id}-n`];
+          keys.forEach((k) => {
+            totalCount++;
+            const v = getStateVal(k);
+            if (v === 1) done++; else if (v === 2) un++; else if (v === 3) ex++;
+          });
+        });
+        const filled = done + un + ex;
+        const total = Math.max(1, totalCount);
+        document.getElementById('normRate').textContent = `${((filled / total) * 100).toFixed(1)}%`;
+        document.getElementById('normFraction').textContent = `${filled} / ${totalCount}`;
+        document.getElementById('normBarDone').style.width = `${(done / total) * 100}%`;
+        document.getElementById('normBarUn').style.width = `${(un / total) * 100}%`;
+        document.getElementById('normBarEx').style.width = `${(ex / total) * 100}%`;
+        return;
+      }
+
+      shadowCard.classList.remove('hidden');
+      const tallyRegional = (suffix) => {
+        const items = getRegionalItems(currentRegional);
+        let total = 0, done = 0, un = 0, ex = 0;
+        items.forEach(({ id, f }) => {
+          total++;
+          const v = getStateVal(`${id}-${f.k}-${suffix}`);
+          if (v === 1) done++; else if (v === 2) un++; else if (v === 3) ex++;
+        });
+        const filled = done + un + ex;
+        return { total, filled, done, un, ex, rate: total > 0 ? ((filled / total) * 100).toFixed(1) : '0.0' };
+      };
+
+      const reg = REGIONS.find((r) => r.id === currentRegion) || REGIONS[0];
+      const start = (currentSection === 'legendary' || currentSection === 'mythical') ? 1 : reg.start;
+      const end = (currentSection === 'legendary' || currentSection === 'mythical') ? TOTAL_POKEMON : reg.end;
+
+      const tally = (suffix) => {
+        if (currentSection === 'regional') return tallyRegional(suffix);
+        let total = 0, done = 0, un = 0, ex = 0;
+        for (let id = start; id <= end; id++) {
+          if (currentSection === 'legendary' && !(isLegendary(id) && !isMythical(id))) continue;
+          if (currentSection === 'mythical' && !isMythical(id)) continue;
+          const forms = POKEMON_FORMS[id];
+          const keys = forms ? forms.map((f) => `${id}-${f.k}-${suffix}`) : [`${id}-${suffix}`];
+          keys.forEach((k) => {
+            total++;
+            const v = getStateVal(k);
+            if (v === 1) done++; else if (v === 2) un++; else if (v === 3) ex++;
+          });
+        }
+        const filled = done + un + ex;
+        return { total, filled, done, un, ex, rate: total > 0 ? ((filled / total) * 100).toFixed(1) : '0.0' };
+      };
+
+      const n = tally('n'), s = tally('s');
+      document.getElementById('normRate').textContent = `${n.rate}%`;
+      document.getElementById('normFraction').textContent = `${n.filled} / ${n.total}`;
+      document.getElementById('normBarDone').style.width = `${(n.done / Math.max(1, n.total)) * 100}%`;
+      document.getElementById('normBarUn').style.width = `${(n.un / Math.max(1, n.total)) * 100}%`;
+      document.getElementById('normBarEx').style.width = `${(n.ex / Math.max(1, n.total)) * 100}%`;
+
+      document.getElementById('shadRate').textContent = `${s.rate}%`;
+      document.getElementById('shadFraction').textContent = `${s.filled} / ${s.total}`;
+      document.getElementById('shadBarDone').style.width = `${(s.done / Math.max(1, s.total)) * 100}%`;
+      document.getElementById('shadBarUn').style.width = `${(s.un / Math.max(1, s.total)) * 100}%`;
+      document.getElementById('shadBarEx').style.width = `${(s.ex / Math.max(1, s.total)) * 100}%`;
+    }
+
+    function renderRegionTabs() {
+      const nav = document.getElementById('regionTabs');
+      nav.innerHTML = REGIONS.map((r) => {
+        const active = r.id === currentRegion;
+        return `<button type="button" data-region="${r.id}" class="reg-tab w-full px-3 py-1.5 rounded-xl text-xs font-bold text-left transition ${
+          active ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300'
+        }">${r.label}</button>`;
+      }).join('');
+      nav.querySelectorAll('.reg-tab').forEach((b) => b.addEventListener('click', () => {
+        currentRegion = b.dataset.region;
+        renderRegionTabs(); renderGrid(); updateDashboard();
+      }));
+    }
+
+    function updateLeagueUI() {
+      const isGreat = currentLeague === 'great';
+      const gBtn = document.getElementById('leagueGreatBtn');
+      const uBtn = document.getElementById('leagueUltraBtn');
+      gBtn.className = `w-full px-3 py-2 rounded-xl text-xs sm:text-sm font-extrabold whitespace-nowrap transition ${
+        isGreat ? 'bg-sky-500 text-slate-950 shadow-sm' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+      }`;
+      uBtn.className = `w-full px-3 py-2 rounded-xl text-xs sm:text-sm font-extrabold whitespace-nowrap transition ${
+        !isGreat ? 'bg-amber-400 text-slate-950 shadow-sm' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+      }`;
+      gBtn.setAttribute('aria-selected', String(isGreat));
+      uBtn.setAttribute('aria-selected', String(!isGreat));
+    }
+
+    function updateSectionActiveStyles() {
+      document.querySelectorAll('.sec-tab').forEach((b) => {
+        const active = b.dataset.section === currentSection;
+        b.className = `sec-tab w-full px-3 py-2 rounded-xl text-xs font-extrabold text-left transition ${
+          active ? 'bg-rose-600 text-white' : 'hover:bg-slate-100 dark:hover:bg-slate-800'
+        }`;
+      });
+      document.querySelectorAll('.regform-tab').forEach((b) => {
+        const active = currentSection === 'regional' && b.dataset.regional === currentRegional;
+        b.className = `regform-tab w-full px-2.5 py-1.5 rounded-lg text-xs font-bold text-left transition ${
+          active ? 'bg-sky-600 text-white' : 'hover:bg-slate-100 dark:hover:bg-slate-800'
+        }`;
+      });
+    }
+
+    function updateFetchUI(loaded) {
+      const barWrap = document.getElementById('loadingBarContainer');
+      const barFill = document.getElementById('loadingBarFill');
+      if (barFill) barFill.style.width = `${Math.min(100, Math.round((loaded / TOTAL_POKEMON) * 100))}%`;
+      if (loaded >= TOTAL_POKEMON) {
+        if (barWrap) setTimeout(() => barWrap.classList.add('hidden'), 500);
+      } else if (isFetchingNames) {
+        if (barWrap) barWrap.classList.remove('hidden');
+      }
+    }
+
+    async function fetchKoreanNames() {
+      if (isFetchingNames) return;
+      const missing = [];
+      for (let i = 1; i <= TOTAL_POKEMON; i++) if (!namesMap[i]) missing.push(i);
+      let loaded = TOTAL_POKEMON - missing.length;
+      if (!missing.length) { updateFetchUI(TOTAL_POKEMON); return; }
+      isFetchingNames = true;
+      updateFetchUI(loaded);
+      const BATCH = 30;
+      for (let i = 0; i < missing.length; i += BATCH) {
+        await Promise.all(missing.slice(i, i + BATCH).map(async (id) => {
+          try {
+            const res = await fetch(`https://pokeapi.co/api/v2/pokemon-species/${id}`);
+            if (!res.ok) return;
+            const d = await res.json();
+            const ko = d.names?.find((n) => n.language.name === 'ko');
+            const en = d.names?.find((n) => n.language.name === 'en');
+            namesMap[id] = ko ? ko.name : (en ? en.name : `포켓몬 #${id}`);
+            metaMap[id] = { legendary: Boolean(d.is_legendary), mythical: Boolean(d.is_mythical) };
+            loaded++;
+            document.querySelectorAll(`[data-name-id="${id}"]`).forEach((el) => { el.textContent = namesMap[id]; });
+          } catch (e) {}
+        }));
+        updateFetchUI(loaded);
+        if ((i / BATCH) % 2 === 0 || i + BATCH >= missing.length) saveNamesMeta();
+      }
+      isFetchingNames = false;
+      saveNamesMeta();
+      updateFetchUI(Object.keys(namesMap).length);
+    }
+
+    function initEvents() {
+      document.getElementById('leagueGreatBtn').addEventListener('click', () => {
+        currentLeague = 'great'; updateLeagueUI(); renderGrid(); updateDashboard();
+      });
+      document.getElementById('leagueUltraBtn').addEventListener('click', () => {
+        currentLeague = 'ultra'; updateLeagueUI(); renderGrid(); updateDashboard();
+      });
+
+      const toolsBtn = document.getElementById('toggleToolsBtn');
+      const toolsPanel = document.getElementById('toolsPanel');
+      toolsBtn.addEventListener('click', () => {
+        const isHidden = toolsPanel.classList.toggle('hidden');
+        toolsBtn.textContent = isHidden ? '도구 메뉴 ▾' : '도구 메뉴 ▴';
+      });
+
+      document.getElementById('toggleSectionCardBtn').addEventListener('click', () => {
+        const isHidden = document.getElementById('sectionTabs').classList.toggle('hidden');
+        document.getElementById('sectionCardArrow').textContent = isHidden ? '▾' : '▴';
+      });
+      document.getElementById('toggleRegionCardBtn').addEventListener('click', () => {
+        const isHidden = document.getElementById('regionTabs').classList.toggle('hidden');
+        document.getElementById('regionCardArrow').textContent = isHidden ? '▾' : '▴';
+      });
+      document.getElementById('toggleStatusFilterBtn').addEventListener('click', () => {
+        const isHidden = document.getElementById('statusFilterGroup').classList.toggle('hidden');
+        document.getElementById('statusFilterArrow').textContent = isHidden ? '▾' : '▴';
+      });
+      document.getElementById('toggleBrushPanelBtn').addEventListener('click', () => {
+        const isHidden = document.getElementById('brushPanelContent').classList.toggle('hidden');
+        document.getElementById('brushPanelArrow').textContent = isHidden ? '▾' : '▴';
+      });
+      document.getElementById('regionalParentBtn').addEventListener('click', () => {
+        const isHidden = document.getElementById('regionalSubTabs').classList.toggle('hidden');
+        document.getElementById('regionalArrow').textContent = isHidden ? '▾' : '▴';
+      });
+
+      document.querySelectorAll('.sec-tab').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          currentSection = btn.dataset.section;
+          updateSectionActiveStyles();
+          renderGrid(); updateDashboard();
+        });
+      });
+      document.querySelectorAll('.regform-tab').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          currentSection = 'regional';
+          currentRegional = btn.dataset.regional;
+          updateSectionActiveStyles();
+          renderGrid(); updateDashboard();
+        });
+      });
+
+      document.querySelectorAll('.status-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          currentStatusFilter = Number(btn.dataset.status);
+          document.querySelectorAll('.status-btn').forEach((b) => {
+            const active = Number(b.dataset.status) === currentStatusFilter;
+            b.className = `status-btn px-3 py-1.5 rounded-xl text-xs font-semibold text-left transition ${
+              active ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'bg-slate-100 dark:bg-slate-800'
+            }`;
+          });
+          renderGrid();
+        });
+      });
+
+      document.querySelectorAll('.brush-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          currentBrush = btn.dataset.brush;
+          document.querySelectorAll('.brush-btn').forEach((b) => {
+            const active = b.dataset.brush === currentBrush;
+            b.className = active
+              ? 'brush-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-white dark:bg-slate-700 shadow-sm'
+              : 'brush-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300';
+          });
+        });
+      });
+
+      const searchInput = document.getElementById('searchInput');
+      const clearBtn = document.getElementById('clearSearchBtn');
+      searchInput.addEventListener('input', (e) => {
+        searchQuery = e.target.value;
+        clearBtn.classList.toggle('hidden', !searchQuery);
+        renderGrid();
+      });
+      clearBtn.addEventListener('click', () => {
+        searchQuery = ''; searchInput.value = ''; clearBtn.classList.add('hidden'); renderGrid();
+      });
+
+      document.getElementById('themeToggle').addEventListener('click', () => {
+        const isDark = document.documentElement.classList.toggle('dark');
+        document.getElementById('themeIcon').textContent = isDark ? '☀️' : '🌙';
+        try { localStorage.setItem(STORAGE_THEME, isDark ? 'dark' : 'light'); } catch (e) {}
+      });
+
+      document.getElementById('exportBtn').addEventListener('click', () => {
+        const payload = {
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          leagues: leagueStores,
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `pogo-leagues-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      document.getElementById('importInput').addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            if (parsed.leagues) {
+              leagueStores.great = parsed.leagues.great || {};
+              leagueStores.ultra = parsed.leagues.ultra || {};
+            } else {
+              leagueStores[currentLeague] = parsed.statusMap || parsed;
+            }
+            saveLeagueState('great');
+            saveLeagueState('ultra');
+            renderGrid(); updateDashboard();
+          } catch (err) {}
+          e.target.value = '';
+        };
+        reader.readAsText(file);
+      });
+
+      const modal = document.getElementById('confirmModal');
+      document.getElementById('resetBtn').addEventListener('click', () => {
+        const label = currentLeague === 'great' ? '슈퍼리그 (CP 1500)' : '하이퍼리그 (CP 2500)';
+        document.getElementById('resetModalTitle').textContent = `${label} 기록 초기화`;
+        modal.classList.remove('hidden');
+      });
+      document.getElementById('cancelResetBtn').addEventListener('click', () => modal.classList.add('hidden'));
+      document.getElementById('confirmResetBtn').addEventListener('click', () => {
+        leagueStores[currentLeague] = {};
+        saveLeagueState(currentLeague);
+        renderGrid(); updateDashboard(); modal.classList.add('hidden');
+      });
+      modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.add('hidden'); });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === '/' && document.activeElement !== searchInput) {
+          e.preventDefault(); searchInput.focus();
+        } else if (e.key === 'Escape') {
+          if (!modal.classList.contains('hidden')) { modal.classList.add('hidden'); return; }
+          if (searchQuery) { searchQuery = ''; searchInput.value = ''; clearBtn.classList.add('hidden'); renderGrid(); }
+        }
+      });
+    }
+
+    function bootApp() {
+      loadAllData();
+      updateLeagueUI();
+      renderRegionTabs();
+      initEvents();
+      updateDashboard();
+      renderGrid();
+      fetchKoreanNames();
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', bootApp);
+    } else {
+      bootApp();
+    }
+  </script>
+</body>
+</html>
