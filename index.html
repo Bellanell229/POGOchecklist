@@ -4,16 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>전국도감 체크리스트</title>
-    <link rel="manifest" href="./manifest.json" />
-  <meta name="theme-color" content="#020617" />
-  <script>
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
-      });
-    }
-  </script>
-
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -21,7 +11,7 @@
       theme: {
         extend: {
           fontFamily: {
-            sans: ['Pretendard', 'Inter', 'Apple SD Gothic Neo', 'Malgun Gothic', 'sans-serif'],
+            sans: ['Inter', 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', 'sans-serif'],
           },
         },
       },
@@ -36,6 +26,68 @@
     .no-select { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
     .row-dimmed { opacity: 0.58; filter: grayscale(0.6); }
     .sprite-pixel { image-rendering: pixelated; image-rendering: crisp-edges; }
+    .sprite-gray { filter: grayscale(1) contrast(0.92); opacity: 0.78; }
+
+    @keyframes spriteShake {
+      0%, 100% { transform: translateX(0) rotate(0deg); }
+      20% { transform: translateX(-3px) rotate(-3deg); }
+      40% { transform: translateX(3px) rotate(3deg); }
+      60% { transform: translateX(-2px) rotate(-2deg); }
+      80% { transform: translateX(2px) rotate(2deg); }
+    }
+    .sprite-shake { animation: spriteShake 0.32s ease-in-out; }
+
+    /* 행 롱프레스 시계방향 테두리 게이지 (단일 오버레이) */
+    .row-pressable {
+      position: relative;
+      overflow: visible;
+    }
+    .row-gauge {
+      position: absolute;
+      inset: -2px;
+      border-radius: inherit;
+      pointer-events: none;
+      opacity: 0;
+      z-index: 15;
+      --gauge-color: #22c55e;
+      --gauge-deg: 0deg;
+      background: conic-gradient(
+        from 0deg,
+        var(--gauge-color) var(--gauge-deg),
+        transparent var(--gauge-deg) 360deg
+      );
+      -webkit-mask:
+        linear-gradient(#000 0 0) content-box,
+        linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      padding: 2.5px;
+      transition: opacity 0.14s ease;
+    }
+    .row-gauge.is-active { opacity: 1; }
+
+    /* 메가 그림자 사선 잠금 */
+    .mega-shadow-lock {
+      position: relative;
+      background: repeating-linear-gradient(
+        -45deg,
+        rgba(100, 116, 139, 0.18),
+        rgba(100, 116, 139, 0.18) 4px,
+        rgba(30, 41, 59, 0.32) 4px,
+        rgba(30, 41, 59, 0.32) 8px
+      ) !important;
+      border-color: rgba(148, 163, 184, 0.35) !important;
+      color: rgba(148, 163, 184, 0.7) !important;
+      cursor: not-allowed !important;
+    }
+
+    /* 좌측 하단 고정 구름(햄버거) 플로팅 버튼 */
+    .cloud-fab-wrap {
+      position: fixed;
+      left: max(16px, env(safe-area-inset-left));
+      bottom: max(18px, env(safe-area-inset-bottom));
+      z-index: 45;
+    }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200 antialiased">
@@ -60,34 +112,39 @@
 
     <!-- 메인 헤더 -->
     <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-2.5 space-y-2">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 id="activeLeagueTitle" class="text-base sm:text-lg font-extrabold tracking-tight">
-            전국도감 체크리스트
-          </h1>
-          <p class="text-[11px] text-slate-500 dark:text-slate-400">
-            No.0001 ~ 1025 · 리그별 완전 독립 저장 · 성능 폼 · 메가/원시
-          </p>
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+        <div class="flex items-center justify-between gap-2 min-w-0">
+          <div class="min-w-0">
+            <h1 id="activeLeagueTitle" class="text-base sm:text-lg font-extrabold tracking-tight truncate">
+              전국도감 체크리스트
+            </h1>
+            <p id="headerRangeSubtitle" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+              No.0001 ~ 1025
+            </p>
+          </div>
+          <button id="toggleToolsBtn" type="button" class="sm:hidden px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition">
+            도구 메뉴 ▾
+          </button>
         </div>
 
-        <div class="flex items-center gap-2 flex-1 max-w-md min-w-[200px]">
-          <div class="relative w-full">
+        <div class="flex items-center gap-2 w-full sm:w-auto sm:flex-1 sm:max-w-md min-w-0">
+          <div class="relative flex-1 min-w-0">
             <input
               type="text"
               id="searchInput"
-              placeholder="번호(0052), 이름(나옹), 폼 검색... (단축키 /)"
+              placeholder="번호(0229), 이름(헬가), 폼 검색..."
               class="w-full pl-9 pr-8 py-1.5 rounded-xl text-xs sm:text-sm bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-rose-500 focus:bg-white dark:focus:bg-slate-950 outline-none transition"
             />
             <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs">🔍</span>
             <button id="clearSearchBtn" type="button" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">✕</button>
           </div>
-          <button id="toggleToolsBtn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition">
+          <button id="toggleToolsBtnDesktop" type="button" class="hidden sm:inline-flex px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition">
             도구 메뉴 ▾
           </button>
         </div>
       </div>
 
-      <!-- 접기/펼치기 도구 메뉴 (기본 숨김) -->
+      <!-- 접기/펼치기 도구 메뉴 -->
       <div id="toolsPanel" class="hidden flex items-center gap-1.5 flex-wrap pt-1 border-t border-slate-200 dark:border-slate-800">
         <button id="exportBtn" type="button" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition">내보내기</button>
         <label class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition cursor-pointer">
@@ -101,7 +158,7 @@
       </div>
     </div>
 
-    <!-- 상단 로딩 바 (한글 이름 조회 시) -->
+    <!-- 상단 로딩 바 -->
     <div id="loadingBarContainer" class="hidden pointer-events-none w-full h-1 bg-slate-200 dark:bg-slate-800 overflow-hidden">
       <div id="loadingBarFill" class="h-full bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-500 transition-all duration-200" style="width: 0%"></div>
     </div>
@@ -112,7 +169,7 @@
 
     <!-- 좌측 사이드바 -->
     <aside class="lg:col-span-3 xl:col-span-2 lg:sticky lg:top-28 space-y-3">
-      <!-- 메인 섹션 (접기/펼치기 가능) -->
+      <!-- 메인 섹션 -->
       <div class="bg-white dark:bg-slate-900 rounded-2xl p-2.5 border border-slate-200 dark:border-slate-800 shadow-sm">
         <button id="toggleSectionCardBtn" type="button" class="w-full flex items-center justify-between px-2 py-1 text-[11px] font-bold text-slate-400 uppercase tracking-wider hover:text-slate-600 dark:hover:text-slate-200">
           <span>메인 섹션</span>
@@ -140,7 +197,7 @@
         </div>
       </div>
 
-      <!-- 지역(세대) 탭 (전국도감에서만 표시, 접기/펼치기 가능) -->
+      <!-- 지역(세대) 탭 -->
       <div id="regionCard" class="bg-white dark:bg-slate-900 rounded-2xl p-2.5 border border-slate-200 dark:border-slate-800 shadow-sm">
         <button id="toggleRegionCardBtn" type="button" class="w-full flex items-center justify-between px-2 py-1 text-[11px] font-bold text-slate-400 uppercase tracking-wider hover:text-slate-600 dark:hover:text-slate-200">
           <span>지역 / 세대</span>
@@ -149,7 +206,7 @@
         <nav id="regionTabs" class="space-y-1 mt-1"></nav>
       </div>
 
-      <!-- 상태 필터 (기본 접힘) -->
+      <!-- 상태 필터 -->
       <div class="bg-white dark:bg-slate-900 rounded-2xl p-2.5 border border-slate-200 dark:border-slate-800 shadow-sm">
         <button id="toggleStatusFilterBtn" type="button" class="w-full flex items-center justify-between px-2 py-1 text-[11px] font-bold text-slate-400 uppercase tracking-wider hover:text-slate-600 dark:hover:text-slate-200">
           <span>상태 필터</span>
@@ -167,6 +224,23 @@
 
     <!-- 우측 메인 영역 -->
     <main class="lg:col-span-9 xl:col-span-10 space-y-4">
+      <!-- 전체 진행도 카드 -->
+      <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-extrabold text-sky-600 dark:text-sky-400">전체 진행도 (현재 리그 합산)</span>
+          <span id="allFraction" class="text-xs font-semibold text-slate-500">0 / 0</span>
+        </div>
+        <div class="flex items-baseline justify-between gap-2">
+          <p id="allRate" class="text-2xl font-extrabold">0.0%</p>
+          <span id="autoSwitchBadge" class="hidden text-[11px] font-bold px-2 py-0.5 rounded-lg bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300">전체 전국도감 자동 전환됨</span>
+        </div>
+        <div class="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden flex">
+          <div id="allBarDone" class="bg-emerald-500 transition-all duration-300" style="width:0%"></div>
+          <div id="allBarUn" class="bg-amber-400 transition-all duration-300" style="width:0%"></div>
+          <div id="allBarEx" class="bg-slate-500 transition-all duration-300" style="width:0%"></div>
+        </div>
+      </section>
+
       <!-- 대시보드 -->
       <section class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2">
@@ -195,7 +269,7 @@
         </div>
       </section>
 
-      <!-- 클릭 모드 & 제스처 안내 (기본 접힘) -->
+      <!-- 클릭 모드 & 제스처 안내 -->
       <section class="bg-white dark:bg-slate-900 rounded-2xl px-4 py-2.5 border border-slate-200 dark:border-slate-800 shadow-sm">
         <button id="toggleBrushPanelBtn" type="button" class="w-full flex items-center justify-between text-xs font-bold text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200">
           <span>클릭 모드 · 제스처 안내</span>
@@ -210,7 +284,7 @@
             <button type="button" data-brush="0" class="brush-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300">지우기</button>
           </div>
           <p class="text-[11px] text-slate-500 dark:text-slate-400">
-            <strong>1탭/클릭</strong> ✓ 토글(기존 마크 해제) · <strong>500ms 더블탭</strong> ✕ 제외 · <strong>450ms 꾹 누르기</strong> △ 미출시
+            <strong>1탭/클릭</strong> ✓ 토글 · <strong>500ms 더블탭</strong> ✕ 제외 · <strong>450ms 꾹 누르기</strong> △ 미출시 · <strong>행 길게</strong> 초록(✓✓)→세모(△)→빨강(✕)
           </p>
         </div>
       </section>
@@ -223,6 +297,32 @@
         <p class="text-sm font-semibold">조건에 맞는 포켓몬이 없습니다.</p>
       </div>
     </main>
+  </div>
+
+  <!-- 좌측 하단 고정 구름(햄버거) 플로팅 4종 메뉴 -->
+  <div class="cloud-fab-wrap">
+    <div id="fabMenu" class="hidden mb-2.5 w-48 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-slate-700 shadow-2xl p-1.5 space-y-1">
+      <button id="fabToggleAccordionsBtn" type="button" class="w-full px-3 py-2 rounded-xl text-xs font-bold text-left hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center justify-between">
+        <span id="fabAccordionLabel">아코디언 전체 펼치기</span>
+        <span>▾</span>
+      </button>
+      <button id="fabScrollTopBtn" type="button" class="w-full px-3 py-2 rounded-xl text-xs font-bold text-left hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center justify-between">
+        <span>최상단으로 이동</span>
+        <span>↑</span>
+      </button>
+      <button id="fabIncompleteBtn" type="button" class="w-full px-3 py-2 rounded-xl text-xs font-bold text-left hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center justify-between">
+        <span id="fabIncompleteLabel">미완료만 보기</span>
+        <span>□</span>
+      </button>
+      <button id="fabResetFiltersBtn" type="button" class="w-full px-3 py-2 rounded-xl text-xs font-bold text-left text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition flex items-center justify-between">
+        <span>필터 리셋</span>
+        <span>↺</span>
+      </button>
+    </div>
+    <button id="fabToggleBtn" type="button" aria-label="편의성 메뉴"
+      class="w-14 h-14 rounded-full bg-sky-500 hover:bg-sky-400 text-slate-950 shadow-xl border-2 border-white/70 dark:border-slate-800 flex items-center justify-center text-xl font-black transition active:scale-95">
+      ☰
+    </button>
   </div>
 
   <!-- 초기화 모달 -->
@@ -250,6 +350,7 @@
     const STORAGE_THEME = 'pogo_tracker_theme_v1';
 
     const REGIONS = [
+      { id: 'all', label: '전체 (전 세대·지역 통합)', short: '전체', start: 1, end: 1025 },
       { id: '1', label: '관동 (1세대)', short: '관동', start: 1, end: 151 },
       { id: '2', label: '성도 (2세대)', short: '성도', start: 152, end: 251 },
       { id: '3', label: '호연 (3세대)', short: '호연', start: 252, end: 386 },
@@ -280,7 +381,6 @@
       719, 720, 721, 801, 802, 807, 808, 809, 893, 1025
     ]);
 
-    // 성능/타입/기술 차이가 있는 폼 및 전용 PokéAPI 스프라이트 ID
     const POKEMON_FORMS = {
       19:  [{ k: 'base', l: '관동의 모습' }, { k: 'alola', l: '알로라의 모습', s: 10091 }],
       20:  [{ k: 'base', l: '관동의 모습' }, { k: 'alola', l: '알로라의 모습', s: 10092 }],
@@ -327,8 +427,30 @@
       386: [{ k: 'normal', l: '노말폼' }, { k: 'attack', l: '어택폼', s: 10001 }, { k: 'defense', l: '디펜스폼', s: 10002 }, { k: 'speed', l: '스피드폼', s: 10003 }],
       413: [{ k: 'plant', l: '초목도롱' }, { k: 'sandy', l: '모래땅도롱', s: 10004 }, { k: 'trash', l: '슈레도롱', s: 10005 }],
       479: [{ k: 'base', l: '일반' }, { k: 'heat', l: '히트로토무', s: 10008 }, { k: 'wash', l: '워시로토무', s: 10009 }, { k: 'frost', l: '프로스트로토무', s: 10010 }, { k: 'fan', l: '스핀로토무', s: 10011 }, { k: 'mow', l: '커트로토무', s: 10012 }],
+      483: [{ k: 'altered', l: '어나더폼' }, { k: 'origin', l: '오리진폼', s: 10245 }],
+      484: [{ k: 'altered', l: '어나더폼' }, { k: 'origin', l: '오리진폼', s: 10246 }],
       487: [{ k: 'altered', l: '어나더폼' }, { k: 'origin', l: '오리진폼', s: 10007 }],
       492: [{ k: 'land', l: '랜드폼' }, { k: 'sky', l: '스카이폼', s: 10006 }],
+      493: [
+        { k: 'normal', l: '노말 (플레이트 없음)' },
+        { k: 'fighting', l: '격투 (주먹플레이트)', s: 10040 },
+        { k: 'flying', l: '비행 (푸른하늘플레이트)', s: 10041 },
+        { k: 'poison', l: '독 (맹독플레이트)', s: 10042 },
+        { k: 'ground', l: '땅 (대지플레이트)', s: 10043 },
+        { k: 'rock', l: '바위 (암석플레이트)', s: 10044 },
+        { k: 'bug', l: '벌레 (비단벌레플레이트)', s: 10045 },
+        { k: 'ghost', l: '고스트 (원령플레이트)', s: 10046 },
+        { k: 'steel', l: '강철 (마천루플레이트)', s: 10047 },
+        { k: 'fire', l: '불꽃 (불꽃플레이트)', s: 10048 },
+        { k: 'water', l: '물 (물방울플레이트)', s: 10049 },
+        { k: 'grass', l: '풀 (초록플레이트)', s: 10050 },
+        { k: 'electric', l: '전기 (번개플레이트)', s: 10051 },
+        { k: 'psychic', l: '에스퍼 (신비플레이트)', s: 10052 },
+        { k: 'ice', l: '얼음 (얼음플레이트)', s: 10053 },
+        { k: 'dragon', l: '드래곤 (용의플레이트)', s: 10054 },
+        { k: 'dark', l: '악 (공포플레이트)', s: 10055 },
+        { k: 'fairy', l: '페어리 (정령플레이트)', s: 10056 },
+      ],
       503: [{ k: 'base', l: '하나의 모습' }, { k: 'hisui', l: '히스이의 모습', s: 10236 }],
       549: [{ k: 'base', l: '하나의 모습' }, { k: 'hisui', l: '히스이의 모습', s: 10237 }],
       550: [{ k: 'red', l: '적색근의 모습' }, { k: 'blue', l: '청색근의 모습', s: 10016 }, { k: 'white', l: '백색근의 모습', s: 10247 }],
@@ -356,6 +478,26 @@
       741: [{ k: 'baile', l: '이글이글스타일' }, { k: 'pom', l: '파칙파칙스타일', s: 10123 }, { k: 'pau', l: '훌라훌라스타일', s: 10124 }, { k: 'sensu', l: '하늘하늘스타일', s: 10125 }],
       745: [{ k: 'midday', l: '한낮의 모습' }, { k: 'midnight', l: '한밤중의 모습', s: 10126 }, { k: 'dusk', l: '황혼의 모습', s: 10152 }],
       746: [{ k: 'solo', l: '단독의 모습' }, { k: 'school', l: '군집의 모습', s: 10127 }],
+      773: [
+        { k: 'normal', l: '노말 (디스크 없음)' },
+        { k: 'fighting', l: '격투 디스크', s: 10130 },
+        { k: 'flying', l: '비행 디스크', s: 10131 },
+        { k: 'poison', l: '독 디스크', s: 10132 },
+        { k: 'ground', l: '땅 디스크', s: 10133 },
+        { k: 'rock', l: '바위 디스크', s: 10134 },
+        { k: 'bug', l: '벌레 디스크', s: 10135 },
+        { k: 'ghost', l: '고스트 디스크', s: 10136 },
+        { k: 'steel', l: '강철 디스크', s: 10137 },
+        { k: 'fire', l: '불꽃 디스크', s: 10138 },
+        { k: 'water', l: '물 디스크', s: 10139 },
+        { k: 'grass', l: '풀 디스크', s: 10140 },
+        { k: 'electric', l: '전기 디스크', s: 10141 },
+        { k: 'psychic', l: '에스퍼 디스크', s: 10142 },
+        { k: 'ice', l: '얼음 디스크', s: 10143 },
+        { k: 'dragon', l: '드래곤 디스크', s: 10144 },
+        { k: 'dark', l: '악 디스크', s: 10145 },
+        { k: 'fairy', l: '페어리 디스크', s: 10146 },
+      ],
       800: [{ k: 'base', l: '네크로즈마' }, { k: 'dusk', l: '황혼의 갈기', s: 10155 }, { k: 'dawn', l: '새벽의 날개', s: 10156 }, { k: 'ultra', l: '울트라네크로즈마', s: 10157 }],
       849: [{ k: 'amped', l: '하이한 모습' }, { k: 'low', l: '로우한 모습', s: 10184 }],
       876: [{ k: 'male', l: '수컷의 모습' }, { k: 'female', l: '암컷의 모습', s: 10186 }],
@@ -368,7 +510,6 @@
       1017: [{ k: 'teal', l: '벽록의 가면' }, { k: 'wellspring', l: '우물의 가면', s: 10273 }, { k: 'hearthflame', l: '화덕의 가면', s: 10274 }, { k: 'cornerstone', l: '주춧돌의 가면', s: 10275 }],
     };
 
-    // 기존 메가진화 48종 + Pokémon LEGENDS Z-A 신규 메가진화 전종 (도감 번호순 정렬)
     const MEGA_LIST = [
       { id: 'm-3', dex: 3, name: '메가이상해꽃', s: 10033 },
       { id: 'm-6x', dex: 6, name: '메가리자몽X', s: 10034 },
@@ -489,6 +630,18 @@
       { id: 'p-383', dex: 383, name: '원시그란돈', s: 10078 },
     ];
 
+    const MEGA_BY_DEX = new Map();
+    for (const m of MEGA_LIST) {
+      if (!MEGA_BY_DEX.has(m.dex)) MEGA_BY_DEX.set(m.dex, []);
+      MEGA_BY_DEX.get(m.dex).push(m);
+    }
+
+    const PRIMAL_BY_DEX = new Map();
+    for (const p of PRIMAL_LIST) {
+      if (!PRIMAL_BY_DEX.has(p.dex)) PRIMAL_BY_DEX.set(p.dex, []);
+      PRIMAL_BY_DEX.get(p.dex).push(p);
+    }
+
     const STATE_STYLE = {
       0: { cls: 'bg-white dark:bg-slate-950 border-slate-300 dark:border-slate-600 text-transparent hover:border-slate-400', symbol: '', label: '빈칸' },
       1: { cls: 'bg-emerald-500 border-emerald-600 dark:border-emerald-400 text-white', symbol: '✓', label: '완료' },
@@ -496,10 +649,14 @@
       3: { cls: 'bg-slate-600 border-slate-700 dark:bg-slate-700 dark:border-slate-500 text-slate-100', symbol: '✕', label: '제외' },
     };
 
+    function isAllExcluded(states) {
+      return Array.isArray(states) && states.length > 0 && states.every((s) => s === 3);
+    }
+
     function getVisualState(states) {
       if (!states || states.length === 0) return 'default';
-      if (states.includes(2)) return 'yellow';
       if (states.every((s) => s === 3)) return 'gray';
+      if (states.includes(2)) return 'yellow';
       if (!states.includes(0) && states.some((s) => s === 1)) return 'green';
       return 'default';
     }
@@ -513,6 +670,25 @@
       }
     }
 
+    function getParentBorderClass(states) {
+      if (!states || states.length === 0) {
+        return 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800';
+      }
+      if (states.every((s) => s === 3)) {
+        return 'bg-slate-200/90 dark:bg-slate-800/90 border-slate-400 dark:border-slate-600 row-dimmed';
+      }
+      if (states.includes(2)) {
+        return 'bg-amber-50/70 dark:bg-amber-950/25 border-amber-400 dark:border-amber-600';
+      }
+      if (!states.includes(0) && states.some((s) => s === 1)) {
+        return 'bg-emerald-50/70 dark:bg-emerald-950/25 border-emerald-400 dark:border-emerald-600';
+      }
+      if (states.some((s) => s === 1)) {
+        return 'bg-white dark:bg-slate-900 border-emerald-300/80 dark:border-emerald-700/70';
+      }
+      return 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800';
+    }
+
     let currentLeague = 'great';
     let leagueStores = { great: {}, ultra: {} };
     let namesMap = {};
@@ -520,10 +696,11 @@
     let expandedSet = new Set();
     let currentSection = 'pokedex';
     let currentRegional = 'alola';
-    let currentRegion = '1';
+    let currentRegion = 'all';
     let currentStatusFilter = -1;
     let currentBrush = 'gesture';
     let searchQuery = '';
+    let autoSwitchedToAll = false;
     let isFetchingNames = false;
 
     const padId = (id) => String(id).padStart(4, '0');
@@ -574,44 +751,105 @@
       return FALLBACK_MYTHICAL.has(Number(id));
     }
 
-    function setStateVal(key, val) {
+    function getMegaKeys(m) {
+      if (m.forms) return m.forms.map((f) => `${m.id}-${f.k}-n`);
+      return [`${m.id}-n`];
+    }
+
+    function getPokemonChildKeys(id) {
+      const forms = POKEMON_FORMS[id];
+      const mList = MEGA_BY_DEX.get(id) || [];
+      const pList = PRIMAL_BY_DEX.get(id) || [];
+      const keys = [];
+      if (forms) {
+        forms.forEach((f) => {
+          keys.push(`${id}-${f.k}-n`, `${id}-${f.k}-s`);
+        });
+      } else {
+        keys.push(`${id}-n`, `${id}-s`);
+      }
+      // 메가/원시의 잠금 그림자 슬롯은 모수에서 제외하고 실제 체크 가능한 키만 포함
+      mList.forEach((m) => getMegaKeys(m).forEach((k) => keys.push(k)));
+      pList.forEach((p) => getMegaKeys(p).forEach((k) => keys.push(k)));
+      return Array.from(new Set(keys));
+    }
+
+    function resolveDexFromKey(key) {
+      if (!key) return null;
+      if (key.startsWith('m-') || key.startsWith('p-')) {
+        const parts = key.split('-');
+        const mId = `${parts[0]}-${parts[1]}`;
+        const found = [...MEGA_LIST, ...PRIMAL_LIST].find((item) => item.id === mId);
+        return found ? found.dex : Number(parts[1]) || null;
+      }
+      const dexId = Number(key.split('-')[0]);
+      return Number.isFinite(dexId) ? dexId : null;
+    }
+
+    function refreshSectionHeaderBars() {
+      document.querySelectorAll('[data-sec-keys]').forEach((bar) => {
+        const keys = (bar.dataset.secKeys || '').split(',').filter(Boolean);
+        if (!keys.length) return;
+        const total = keys.length;
+        let c1 = 0, c2 = 0, c3 = 0;
+        for (const k of keys) {
+          const v = getStateVal(k);
+          if (v === 1) c1++;
+          else if (v === 2) c2++;
+          else if (v === 3) c3++;
+        }
+        const dEl = bar.querySelector('.sec-bar-done');
+        const uEl = bar.querySelector('.sec-bar-un');
+        const eEl = bar.querySelector('.sec-bar-ex');
+        if (dEl) dEl.style.width = `${(c1 / total) * 100}%`;
+        if (uEl) uEl.style.width = `${(c2 / total) * 100}%`;
+        if (eEl) eEl.style.width = `${(c3 / total) * 100}%`;
+      });
+    }
+
+    function setStateVal(key, val, skipSync = false) {
       const map = getActiveMap();
       if (val === 0) delete map[key];
       else map[key] = Number(val);
       saveLeagueState(currentLeague);
       updateBoxDOM(key);
 
-      if (key.startsWith('m-') || key.startsWith('p-')) {
-        const parts = key.split('-');
-        const megaId = `${parts[0]}-${parts[1]}`;
-        if (parts[2] === 'cover') {
-          updateMegaParentRowColor(megaId);
-        } else if (parts.length >= 4) {
-          const formKey = parts.slice(2, -1).join('-');
-          updateMegaSubRowColor(megaId, formKey);
-        } else {
-          updateMegaRowColor(megaId);
-        }
-      } else {
-        const parts = key.split('-');
-        const dexId = Number(parts[0]);
-        if (POKEMON_FORMS[dexId]) {
-          if (parts[1] === 'cover') updateParentRowColor(dexId);
-          else {
-            const formKey = parts.slice(1, -1).join('-');
-            updateSubRowColor(dexId, formKey);
+      if (!skipSync) {
+        if (key.startsWith('m-') || key.startsWith('p-')) {
+          const parts = key.split('-');
+          const megaId = `${parts[0]}-${parts[1]}`;
+          if (parts.length >= 4) {
+            const formKey = parts.slice(2, -1).join('-');
+            updateMegaSubRowColor(megaId, formKey);
+          } else {
+            updateMegaRowColor(megaId);
           }
         } else {
-          updateSimpleRowColor(dexId);
+          const parts = key.split('-');
+          const dexId = Number(parts[0]);
+          if (POKEMON_FORMS[dexId] || MEGA_BY_DEX.has(dexId) || PRIMAL_BY_DEX.has(dexId)) {
+            if (parts.length >= 3) {
+              const formKey = parts.slice(1, -1).join('-');
+              updateSubRowColor(dexId, formKey);
+            }
+          } else {
+            updateSimpleRowColor(dexId);
+          }
+        }
+
+        const parentDex = resolveDexFromKey(key);
+        if (parentDex && (POKEMON_FORMS[parentDex] || MEGA_BY_DEX.has(parentDex) || PRIMAL_BY_DEX.has(parentDex))) {
+          updateParentCardVisual(parentDex);
         }
       }
+      refreshSectionHeaderBars();
       updateDashboard();
       if (currentStatusFilter !== -1) renderGrid();
     }
 
     function updateBoxDOM(key) {
       const btn = document.getElementById(`box-${key}`);
-      if (!btn) return;
+      if (!btn || btn.dataset.locked === '1') return;
       const st = getStateVal(key);
       const style = STATE_STYLE[st];
       const compact = btn.dataset.compact === '1';
@@ -619,45 +857,69 @@
       btn.textContent = style.symbol;
     }
 
+    function setSpriteGray(imgEl, isGray) {
+      if (!imgEl) return;
+      imgEl.classList.toggle('sprite-gray', Boolean(isGray));
+    }
+
     function updateSimpleRowColor(id) {
       const row = document.getElementById(`row-${id}`);
       if (!row) return;
-      const vis = getVisualState([getStateVal(`${id}-n`), getStateVal(`${id}-s`)]);
-      row.className = `rounded-xl border px-3 py-2 flex items-center justify-between gap-2 transition-all duration-200 ${getRowClass(vis)}`;
+      const states = [getStateVal(`${id}-n`), getStateVal(`${id}-s`)];
+      const vis = getVisualState(states);
+      row.className = `row-pressable rounded-xl border px-3 py-2 flex items-center justify-between gap-2 transition-all duration-200 ${getRowClass(vis)}`;
+      setSpriteGray(row.querySelector('img'), isAllExcluded(states));
     }
+
     function updateSubRowColor(id, formKey) {
       const row = document.getElementById(`subrow-${id}-${formKey}`);
       if (!row) return;
-      const vis = getVisualState([getStateVal(`${id}-${formKey}-n`), getStateVal(`${id}-${formKey}-s`)]);
-      row.className = `rounded-lg border px-2.5 py-1.5 flex items-center justify-between gap-2 transition-all duration-200 ${getRowClass(vis)}`;
+      const states = [getStateVal(`${id}-${formKey}-n`), getStateVal(`${id}-${formKey}-s`)];
+      const vis = getVisualState(states);
+      row.className = `row-pressable rounded-lg border px-2.5 py-1.5 flex items-center justify-between gap-2 transition-all duration-200 ${getRowClass(vis)}`;
+      setSpriteGray(row.querySelector('img'), isAllExcluded(states));
     }
-    function updateParentRowColor(id) {
+
+    function updateParentCardVisual(id) {
       const row = document.getElementById(`parentrow-${id}`);
       if (!row) return;
-      const vis = getVisualState([getStateVal(`${id}-cover`)]);
-      row.className = `rounded-xl border px-3 py-2 flex items-center justify-between gap-2 transition-all duration-200 ${getRowClass(vis)}`;
+      const keys = getPokemonChildKeys(id);
+      const states = keys.map((k) => getStateVal(k));
+      row.className = `rounded-xl border px-3 py-2 flex flex-col gap-1.5 transition-all duration-200 ${getParentBorderClass(states)}`;
+      setSpriteGray(row.querySelector('img'), isAllExcluded(states));
+
+      const total = Math.max(1, states.length);
+      const c1 = states.filter((s) => s === 1).length;
+      const c2 = states.filter((s) => s === 2).length;
+      const c3 = states.filter((s) => s === 3).length;
+      const barDone = document.getElementById(`pbar-done-${id}`);
+      const barUn = document.getElementById(`pbar-un-${id}`);
+      const barEx = document.getElementById(`pbar-ex-${id}`);
+      if (barDone) barDone.style.width = `${(c1 / total) * 100}%`;
+      if (barUn) barUn.style.width = `${(c2 / total) * 100}%`;
+      if (barEx) barEx.style.width = `${(c3 / total) * 100}%`;
     }
+
     function updateMegaRowColor(megaId) {
       const row = document.getElementById(`row-${megaId}`);
       if (!row) return;
-      const vis = getVisualState([getStateVal(`${megaId}-n`)]);
+      const st = getStateVal(`${megaId}-n`);
+      const vis = getVisualState([st]);
       row.className = `rounded-xl border px-3 py-2 flex items-center justify-between gap-2 transition-all duration-200 ${getRowClass(vis)}`;
+      setSpriteGray(row.querySelector('img'), st === 3);
     }
-    function updateMegaParentRowColor(megaId) {
-      const row = document.getElementById(`parentrow-${megaId}`);
-      if (!row) return;
-      const vis = getVisualState([getStateVal(`${megaId}-cover`)]);
-      row.className = `rounded-xl border px-3 py-2 flex items-center justify-between gap-2 transition-all duration-200 ${getRowClass(vis)}`;
-    }
+
     function updateMegaSubRowColor(megaId, formKey) {
       const row = document.getElementById(`subrow-${megaId}-${formKey}`);
       if (!row) return;
-      const vis = getVisualState([getStateVal(`${megaId}-${formKey}-n`)]);
-      row.className = `rounded-lg border px-2.5 py-1.5 flex items-center justify-between gap-2 transition-all duration-200 ${getRowClass(vis)}`;
+      const st = getStateVal(`${megaId}-${formKey}-n`);
+      const vis = getVisualState([st]);
+      row.className = `row-pressable rounded-lg border px-2.5 py-1.5 flex items-center justify-between gap-2 transition-all duration-200 ${getRowClass(vis)}`;
+      setSpriteGray(row.querySelector('img'), st === 3);
     }
 
-    // 통합 포인터 상태 머신: 1탭 ✓ 토글(기존 마크 해제), 500ms 더블탭 ✕ 토글, 450ms 꾹 누르기 △ 토글 (무음)
     function bindBoxGesture(btn) {
+      if (btn.dataset.locked === '1') return;
       const key = btn.dataset.key;
       let pressTimer = null;
       let singleTimer = null;
@@ -680,7 +942,7 @@
         }
         if (mode === 'long') {
           setStateVal(key, cur === 2 ? 0 : 2);
-          if (navigator.vibrate) { try { navigator.vibrate(20); } catch (e) {} }
+          if (navigator.vibrate) { try { navigator.vibrate(18); } catch (e) {} }
           return;
         }
         if (mode === 'double') {
@@ -691,6 +953,7 @@
       };
 
       btn.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
         if (e.pointerType === 'mouse' && e.button !== 0) return;
         startX = e.clientX;
         startY = e.clientY;
@@ -714,7 +977,8 @@
         }
       });
 
-      btn.addEventListener('pointerup', () => {
+      btn.addEventListener('pointerup', (e) => {
+        e.stopPropagation();
         clearPress();
         if (longPressed || moved) return;
         if (currentBrush !== 'gesture') {
@@ -745,7 +1009,148 @@
       btn.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); });
     }
 
-    function boxHTML(key, label, compact = false) {
+    function initRowLongPressDelegation(grid) {
+      let activeSession = null;
+
+      const cleanupSession = (session) => {
+        if (!session) return;
+        if (session.entryTimer) clearTimeout(session.entryTimer);
+        if (session.rafId) cancelAnimationFrame(session.rafId);
+        if (session.gaugeEl) {
+          session.gaugeEl.classList.remove('is-active');
+          session.gaugeEl.style.setProperty('--gauge-deg', '0deg');
+        }
+      };
+
+      const STAGES = [
+        { stage: 1, duration: 500, color: '#22c55e', value: 1, vibrate: 14, shake: false },
+        { stage: 2, duration: 500, color: '#f59e0b', value: 2, vibrate: 16, shake: false },
+        { stage: 3, duration: 550, color: '#ef4444', value: 3, vibrate: 24, shake: true },
+      ];
+
+      // 행의 모든 키가 이미 같은 상태면 중복 단계를 건너뛰고 다음 단계부터 시작
+      function getInitialStageIndex(keys) {
+        const vals = keys.map((k) => getStateVal(k));
+        if (vals.every((v) => v === 1)) return 1; // 이미 초록(1) -> 주황(2)부터
+        if (vals.every((v) => v === 2)) return 2; // 이미 주황(2) -> 빨강/제외(3)부터
+        if (vals.every((v) => v === 3)) return -1; // 이미 제외(3) -> 롱프레스 단계 스킵(초기화/해제용 별도 처리 없이 즉시 종료)
+        return 0;
+      }
+
+      grid.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        if (e.target.closest('.check-box, .toggle-forms-btn, .toggle-mega-forms-btn, [data-locked="1"]')) return;
+        const row = e.target.closest('[data-press-keys]');
+        if (!row) return;
+
+        if (activeSession) cleanupSession(activeSession);
+
+        const keys = row.dataset.pressKeys.split(',').filter(Boolean);
+        if (!keys.length) return;
+
+        const initialStageIndex = getInitialStageIndex(keys);
+        if (initialStageIndex < 0) return;
+
+        let gaugeEl = row.querySelector('.row-gauge');
+        if (!gaugeEl) {
+          gaugeEl = document.createElement('div');
+          gaugeEl.className = 'row-gauge';
+          row.appendChild(gaugeEl);
+        }
+
+        const session = {
+          pointerId: e.pointerId,
+          startX: e.clientX,
+          startY: e.clientY,
+          row,
+          keys,
+          gaugeEl,
+          entryTimer: null,
+          rafId: null,
+          started: false,
+          stageIndex: initialStageIndex,
+          stageStart: 0,
+          finished: false,
+        };
+        activeSession = session;
+
+        const runStage = () => {
+          if (activeSession !== session || session.finished) return;
+          const cfg = STAGES[session.stageIndex];
+          if (!cfg) {
+            session.finished = true;
+            cleanupSession(session);
+            return;
+          }
+          session.stageStart = performance.now();
+          gaugeEl.style.setProperty('--gauge-color', cfg.color);
+          gaugeEl.style.setProperty('--gauge-deg', '0deg');
+          gaugeEl.classList.add('is-active');
+
+          const tick = (now) => {
+            if (activeSession !== session || session.finished) return;
+            const elapsed = now - session.stageStart;
+            const ratio = Math.min(1, elapsed / cfg.duration);
+            gaugeEl.style.setProperty('--gauge-deg', `${(ratio * 360).toFixed(1)}deg`);
+
+            if (ratio >= 1) {
+              session.keys.forEach((k) => setStateVal(k, cfg.value));
+              if (navigator.vibrate) { try { navigator.vibrate(cfg.vibrate); } catch (err) {} }
+              if (cfg.shake) {
+                const img = session.row.querySelector('img');
+                if (img) {
+                  img.classList.remove('sprite-shake');
+                  void img.offsetWidth;
+                  img.classList.add('sprite-shake');
+                }
+              }
+              session.stageIndex += 1;
+              if (session.stageIndex < STAGES.length) {
+                runStage();
+              } else {
+                session.finished = true;
+                cleanupSession(session);
+              }
+              return;
+            }
+            session.rafId = requestAnimationFrame(tick);
+          };
+
+          session.rafId = requestAnimationFrame(tick);
+        };
+
+        session.entryTimer = setTimeout(() => {
+          if (activeSession !== session) return;
+          session.started = true;
+          runStage();
+        }, 260);
+      });
+
+      const cancelIfMatch = (e) => {
+        if (!activeSession || e.pointerId !== activeSession.pointerId) return;
+        cleanupSession(activeSession);
+        activeSession = null;
+      };
+
+      grid.addEventListener('pointermove', (e) => {
+        if (!activeSession || e.pointerId !== activeSession.pointerId) return;
+        const dist = Math.hypot(e.clientX - activeSession.startX, e.clientY - activeSession.startY);
+        const limit = activeSession.started ? 8 : 6;
+        if (dist > limit) {
+          cleanupSession(activeSession);
+          activeSession = null;
+        }
+      });
+
+      grid.addEventListener('pointerup', cancelIfMatch);
+      grid.addEventListener('pointercancel', cancelIfMatch);
+    }
+
+    function boxHTML(key, label, compact = false, locked = false) {
+      if (locked) {
+        return `<button type="button" id="box-${key}" data-key="${key}" data-locked="1" data-compact="${compact ? '1' : '0'}" disabled title="${label} · 잠금"
+          class="check-box no-select mega-shadow-lock ${compact ? 'w-7 h-7 text-xs' : 'w-8 h-8 text-sm'} rounded-lg border-2 flex items-center justify-center font-extrabold">—</button>`;
+      }
       const st = getStateVal(key);
       const style = STATE_STYLE[st];
       return `<button type="button" id="box-${key}" data-key="${key}" data-compact="${compact ? '1' : '0'}" title="${label} · ${style.label}"
@@ -755,13 +1160,18 @@
     function createPokemonCardHTML(id) {
       const name = namesMap[id] || `No.${padId(id)}`;
       const forms = POKEMON_FORMS[id];
+      const mList = MEGA_BY_DEX.get(id) || [];
+      const pList = PRIMAL_BY_DEX.get(id) || [];
+      const hasAccordion = Boolean(forms) || mList.length > 0 || pList.length > 0;
 
-      if (!forms) {
-        const vis = getVisualState([getStateVal(`${id}-n`), getStateVal(`${id}-s`)]);
+      if (!hasAccordion) {
+        const states = [getStateVal(`${id}-n`), getStateVal(`${id}-s`)];
+        const vis = getVisualState(states);
+        const grayCls = isAllExcluded(states) ? 'sprite-gray' : '';
         return `
-          <div id="row-${id}" class="rounded-xl border px-3 py-2 flex items-center justify-between gap-2 transition-all duration-200 ${getRowClass(vis)}">
+          <div id="row-${id}" data-press-keys="${id}-n,${id}-s" class="row-pressable rounded-xl border px-3 py-2 flex items-center justify-between gap-2 transition-all duration-200 ${getRowClass(vis)}">
             <div class="flex items-center gap-2.5 min-w-0 flex-1">
-              <img src="${getSpriteUrl(id)}" alt="${name}" loading="lazy" class="w-9 h-9 object-contain shrink-0 sprite-pixel"
+              <img src="${getSpriteUrl(id)}" alt="${name}" loading="lazy" class="w-9 h-9 object-contain shrink-0 sprite-pixel ${grayCls}"
                 onerror="this.onerror=null;this.src='https://placehold.co/48x48/1e293b/94a3b8?text=${padId(id)}'" />
               <div class="min-w-0">
                 <p class="text-[10px] font-mono font-bold text-slate-400 leading-none">#${padId(id)}</p>
@@ -777,45 +1187,103 @@
       }
 
       const isOpen = expandedSet.has(id) || searchQuery.trim().length > 0;
-      const coverVis = getVisualState([getStateVal(`${id}-cover`)]);
-      const subRows = forms.map((f) => {
-        const subVis = getVisualState([getStateVal(`${id}-${f.k}-n`), getStateVal(`${id}-${f.k}-s`)]);
-        const spId = f.s || id;
-        return `
-          <div id="subrow-${id}-${f.k}" class="rounded-lg border px-2.5 py-1.5 flex items-center justify-between gap-2 transition-all duration-200 ${getRowClass(subVis)}">
+      const childKeys = getPokemonChildKeys(id);
+      const childStates = childKeys.map((k) => getStateVal(k));
+      const total = Math.max(1, childStates.length);
+      const wDone = (childStates.filter((s) => s === 1).length / total) * 100;
+      const wUn = (childStates.filter((s) => s === 2).length / total) * 100;
+      const wEx = (childStates.filter((s) => s === 3).length / total) * 100;
+      const parentGrayCls = isAllExcluded(childStates) ? 'sprite-gray' : '';
+
+      const subRowsHTML = [];
+
+      if (forms) {
+        forms.forEach((f) => {
+          const fStates = [getStateVal(`${id}-${f.k}-n`), getStateVal(`${id}-${f.k}-s`)];
+          const subVis = getVisualState(fStates);
+          const spId = f.s || id;
+          const fGrayCls = isAllExcluded(fStates) ? 'sprite-gray' : '';
+          subRowsHTML.push(`
+            <div id="subrow-${id}-${f.k}" data-press-keys="${id}-${f.k}-n,${id}-${f.k}-s" class="row-pressable rounded-lg border px-2.5 py-1.5 flex items-center justify-between gap-2 transition-all duration-200 ${getRowClass(subVis)}">
+              <div class="flex items-center gap-2 min-w-0">
+                <img src="${getSpriteUrl(spId)}" alt="${f.l}" loading="lazy" class="w-7 h-7 object-contain shrink-0 sprite-pixel ${fGrayCls}"
+                  onerror="this.onerror=null;this.src='${getSpriteUrl(id)}'" />
+                <span class="text-xs font-semibold text-slate-700 dark:text-slate-200 truncate">${f.l}</span>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                ${boxHTML(`${id}-${f.k}-n`, `${f.l} 일반`, true)}
+                ${boxHTML(`${id}-${f.k}-s`, `${f.l} 그림자`, true)}
+              </div>
+            </div>
+          `);
+        });
+      } else {
+        const baseStates = [getStateVal(`${id}-n`), getStateVal(`${id}-s`)];
+        const baseVis = getVisualState(baseStates);
+        const baseGrayCls = isAllExcluded(baseStates) ? 'sprite-gray' : '';
+        subRowsHTML.push(`
+          <div id="subrow-${id}-base" data-press-keys="${id}-n,${id}-s" class="row-pressable rounded-lg border px-2.5 py-1.5 flex items-center justify-between gap-2 transition-all duration-200 ${getRowClass(baseVis)}">
             <div class="flex items-center gap-2 min-w-0">
-              <img src="${getSpriteUrl(spId)}" alt="${f.l}" loading="lazy" class="w-7 h-7 object-contain shrink-0 sprite-pixel"
+              <img src="${getSpriteUrl(id)}" alt="${name}" loading="lazy" class="w-7 h-7 object-contain shrink-0 sprite-pixel ${baseGrayCls}"
                 onerror="this.onerror=null;this.src='${getSpriteUrl(id)}'" />
-              <span class="text-xs font-semibold text-slate-700 dark:text-slate-200 truncate">${f.l}</span>
+              <span class="text-xs font-semibold text-slate-700 dark:text-slate-200 truncate">${name}</span>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
-              ${boxHTML(`${id}-${f.k}-n`, `${f.l} 일반`, true)}
-              ${boxHTML(`${id}-${f.k}-s`, `${f.l} 그림자`, true)}
+              ${boxHTML(`${id}-n`, `${name} 일반`, true)}
+              ${boxHTML(`${id}-s`, `${name} 그림자`, true)}
             </div>
           </div>
-        `;
-      }).join('');
+        `);
+      }
+
+      [...mList, ...pList].forEach((m) => {
+        const mKeys = getMegaKeys(m);
+        const mStates = mKeys.map((k) => getStateVal(k));
+        const mVis = getVisualState(mStates);
+        const mSpId = m.s || id;
+        const mGrayCls = isAllExcluded(mStates) ? 'sprite-gray' : '';
+        const pressAttr = mKeys.length > 1 ? `data-press-keys="${mKeys.join(',')}"` : '';
+        subRowsHTML.push(`
+          <div id="subrow-${m.id}-mega" ${pressAttr} class="${mKeys.length > 1 ? 'row-pressable' : ''} rounded-lg border px-2.5 py-1.5 flex items-center justify-between gap-2 transition-all duration-200 ${getRowClass(mVis)}">
+            <div class="flex items-center gap-2 min-w-0">
+              <img src="${getSpriteUrl(mSpId)}" alt="${m.name}" loading="lazy" class="w-7 h-7 object-contain shrink-0 sprite-pixel ${mGrayCls}"
+                onerror="this.onerror=null;this.src='${getSpriteUrl(id)}'" />
+              <span class="text-xs font-semibold text-slate-700 dark:text-slate-200 truncate">${m.name}</span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              ${mKeys.map((mk) => boxHTML(mk, `${m.name} 일반`, true)).join('')}
+              ${boxHTML(`${m.id}-locked-s`, `${m.name} 그림자 잠금`, true, true)}
+            </div>
+          </div>
+        `);
+      });
+
+      const badgeCount = (forms ? forms.length : 1) + mList.length + pList.length;
 
       return `
         <div class="space-y-1">
-          <div id="parentrow-${id}" class="rounded-xl border px-3 py-2 flex items-center justify-between gap-2 transition-all duration-200 ${getRowClass(coverVis)}">
-            <div class="flex items-center gap-2.5 min-w-0 flex-1">
-              <img src="${getSpriteUrl(id)}" alt="${name}" loading="lazy" class="w-9 h-9 object-contain shrink-0 sprite-pixel"
-                onerror="this.onerror=null;this.src='https://placehold.co/48x48/1e293b/94a3b8?text=${padId(id)}'" />
-              <div class="min-w-0">
-                <p class="text-[10px] font-mono font-bold text-slate-400 leading-none">#${padId(id)} · <span class="text-indigo-500">${forms.length}폼</span></p>
-                <p data-name-id="${id}" class="text-sm font-bold truncate mt-0.5">${name}</p>
+          <div id="parentrow-${id}" class="rounded-xl border px-3 py-2 flex flex-col gap-1.5 transition-all duration-200 ${getParentBorderClass(childStates)}">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                <img src="${getSpriteUrl(id)}" alt="${name}" loading="lazy" class="w-9 h-9 object-contain shrink-0 sprite-pixel ${parentGrayCls}"
+                  onerror="this.onerror=null;this.src='https://placehold.co/48x48/1e293b/94a3b8?text=${padId(id)}'" />
+                <div class="min-w-0">
+                  <p class="text-[10px] font-mono font-bold text-slate-400 leading-none">#${padId(id)} · <span class="text-indigo-500">${badgeCount}폼</span></p>
+                  <p data-name-id="${id}" class="text-sm font-bold truncate mt-0.5">${name}</p>
+                </div>
               </div>
-            </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <button type="button" data-toggle-id="${id}" class="toggle-forms-btn px-2 h-8 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition">
+              <button type="button" data-toggle-id="${id}" class="toggle-forms-btn px-2.5 h-8 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition shrink-0">
                 ${isOpen ? '▴' : '▾'}
               </button>
-              ${boxHTML(`${id}-cover`, `${name} 표지 완료`)}
+            </div>
+            <div class="w-full h-1.5 bg-slate-200/80 dark:bg-slate-800 rounded-full overflow-hidden flex" aria-hidden="true">
+              <div id="pbar-done-${id}" class="bg-emerald-500 transition-all duration-200" style="width:${wDone}%"></div>
+              <div id="pbar-un-${id}" class="bg-amber-400 transition-all duration-200" style="width:${wUn}%"></div>
+              <div id="pbar-ex-${id}" class="bg-slate-500 transition-all duration-200" style="width:${wEx}%"></div>
             </div>
           </div>
           <div id="forms-${id}" class="${isOpen ? '' : 'hidden'} pl-3 space-y-1 border-l-2 border-indigo-200 dark:border-indigo-900/70 ml-3">
-            ${subRows}
+            ${subRowsHTML.join('')}
           </div>
         </div>
       `;
@@ -824,12 +1292,14 @@
     function createRegionalCardHTML(item) {
       const { id, f } = item;
       const name = namesMap[id] || `No.${padId(id)}`;
-      const vis = getVisualState([getStateVal(`${id}-${f.k}-n`), getStateVal(`${id}-${f.k}-s`)]);
+      const states = [getStateVal(`${id}-${f.k}-n`), getStateVal(`${id}-${f.k}-s`)];
+      const vis = getVisualState(states);
       const spId = f.s || id;
+      const grayCls = isAllExcluded(states) ? 'sprite-gray' : '';
       return `
-        <div id="subrow-${id}-${f.k}" class="rounded-xl border px-3 py-2 flex items-center justify-between gap-2 transition-all duration-200 ${getRowClass(vis)}">
+        <div id="subrow-${id}-${f.k}" data-press-keys="${id}-${f.k}-n,${id}-${f.k}-s" class="row-pressable rounded-xl border px-3 py-2 flex items-center justify-between gap-2 transition-all duration-200 ${getRowClass(vis)}">
           <div class="flex items-center gap-2.5 min-w-0 flex-1">
-            <img src="${getSpriteUrl(spId)}" alt="${name} ${f.l}" loading="lazy" class="w-9 h-9 object-contain shrink-0 sprite-pixel"
+            <img src="${getSpriteUrl(spId)}" alt="${name} ${f.l}" loading="lazy" class="w-9 h-9 object-contain shrink-0 sprite-pixel ${grayCls}"
               onerror="this.onerror=null;this.src='${getSpriteUrl(id)}'" />
             <div class="min-w-0">
               <p class="text-[10px] font-mono font-bold text-slate-400 leading-none">#${padId(id)} · ${f.l}</p>
@@ -847,11 +1317,13 @@
     function createMegaCardHTML(m) {
       const spId = m.s || m.dex;
       if (!m.forms) {
-        const vis = getVisualState([getStateVal(`${m.id}-n`)]);
+        const st = getStateVal(`${m.id}-n`);
+        const vis = getVisualState([st]);
+        const grayCls = st === 3 ? 'sprite-gray' : '';
         return `
           <div id="row-${m.id}" class="rounded-xl border px-3 py-2 flex items-center justify-between gap-2 transition-all duration-200 ${getRowClass(vis)}">
             <div class="flex items-center gap-2.5 min-w-0 flex-1">
-              <img src="${getSpriteUrl(spId)}" alt="${m.name}" loading="lazy" class="w-9 h-9 object-contain shrink-0 sprite-pixel"
+              <img src="${getSpriteUrl(spId)}" alt="${m.name}" loading="lazy" class="w-9 h-9 object-contain shrink-0 sprite-pixel ${grayCls}"
                 onerror="this.onerror=null;this.src='${getSpriteUrl(m.dex)}'" />
               <div class="min-w-0">
                 <p class="text-[10px] font-mono font-bold text-slate-400 leading-none">#${padId(m.dex)}</p>
@@ -866,14 +1338,23 @@
       }
 
       const isOpen = expandedSet.has(m.id) || searchQuery.trim().length > 0;
-      const coverVis = getVisualState([getStateVal(`${m.id}-cover`)]);
+      const mKeys = getMegaKeys(m);
+      const mStates = mKeys.map((k) => getStateVal(k));
+      const total = Math.max(1, mStates.length);
+      const wDone = (mStates.filter((s) => s === 1).length / total) * 100;
+      const wUn = (mStates.filter((s) => s === 2).length / total) * 100;
+      const wEx = (mStates.filter((s) => s === 3).length / total) * 100;
+      const grayCls = isAllExcluded(mStates) ? 'sprite-gray' : '';
+
       const subRows = m.forms.map((f) => {
-        const subVis = getVisualState([getStateVal(`${m.id}-${f.k}-n`)]);
+        const st = getStateVal(`${m.id}-${f.k}-n`);
+        const subVis = getVisualState([st]);
         const subSpId = f.s || spId;
+        const sGrayCls = st === 3 ? 'sprite-gray' : '';
         return `
           <div id="subrow-${m.id}-${f.k}" class="rounded-lg border px-2.5 py-1.5 flex items-center justify-between gap-2 transition-all duration-200 ${getRowClass(subVis)}">
             <div class="flex items-center gap-2 min-w-0">
-              <img src="${getSpriteUrl(subSpId)}" alt="${m.name} ${f.l}" loading="lazy" class="w-7 h-7 object-contain shrink-0 sprite-pixel"
+              <img src="${getSpriteUrl(subSpId)}" alt="${m.name} ${f.l}" loading="lazy" class="w-7 h-7 object-contain shrink-0 sprite-pixel ${sGrayCls}"
                 onerror="this.onerror=null;this.src='${getSpriteUrl(m.dex)}'" />
               <span class="text-xs font-semibold text-slate-700 dark:text-slate-200 truncate">${f.l}</span>
             </div>
@@ -886,20 +1367,24 @@
 
       return `
         <div class="space-y-1">
-          <div id="parentrow-${m.id}" class="rounded-xl border px-3 py-2 flex items-center justify-between gap-2 transition-all duration-200 ${getRowClass(coverVis)}">
-            <div class="flex items-center gap-2.5 min-w-0 flex-1">
-              <img src="${getSpriteUrl(spId)}" alt="${m.name}" loading="lazy" class="w-9 h-9 object-contain shrink-0 sprite-pixel"
-                onerror="this.onerror=null;this.src='${getSpriteUrl(m.dex)}'" />
-              <div class="min-w-0">
-                <p class="text-[10px] font-mono font-bold text-slate-400 leading-none">#${padId(m.dex)} · <span class="text-indigo-500">${m.forms.length}폼</span></p>
-                <p class="text-sm font-bold truncate mt-0.5">${m.name}</p>
+          <div id="parentrow-${m.id}" class="rounded-xl border px-3 py-2 flex flex-col gap-1.5 transition-all duration-200 ${getParentBorderClass(mStates)}">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                <img src="${getSpriteUrl(spId)}" alt="${m.name}" loading="lazy" class="w-9 h-9 object-contain shrink-0 sprite-pixel ${grayCls}"
+                  onerror="this.onerror=null;this.src='${getSpriteUrl(m.dex)}'" />
+                <div class="min-w-0">
+                  <p class="text-[10px] font-mono font-bold text-slate-400 leading-none">#${padId(m.dex)} · <span class="text-indigo-500">${m.forms.length}폼</span></p>
+                  <p class="text-sm font-bold truncate mt-0.5">${m.name}</p>
+                </div>
               </div>
-            </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <button type="button" data-toggle-mega-id="${m.id}" class="toggle-mega-forms-btn px-2 h-8 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition">
+              <button type="button" data-toggle-mega-id="${m.id}" class="toggle-mega-forms-btn px-2.5 h-8 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition shrink-0">
                 ${isOpen ? '▴' : '▾'}
               </button>
-              ${boxHTML(`${m.id}-cover`, `${m.name} 표지 완료`)}
+            </div>
+            <div class="w-full h-1.5 bg-slate-200/80 dark:bg-slate-800 rounded-full overflow-hidden flex" aria-hidden="true">
+              <div class="bg-emerald-500 transition-all duration-200" style="width:${wDone}%"></div>
+              <div class="bg-amber-400 transition-all duration-200" style="width:${wUn}%"></div>
+              <div class="bg-slate-500 transition-all duration-200" style="width:${wEx}%"></div>
             </div>
           </div>
           <div id="mega-forms-${m.id}" class="${isOpen ? '' : 'hidden'} pl-3 space-y-1 border-l-2 border-indigo-200 dark:border-indigo-900/70 ml-3">
@@ -909,7 +1394,19 @@
       `;
     }
 
-    function renderSectionHTML(title, subtitle, items, variant = 'normal') {
+    function collectSectionKeys(items, variant) {
+      const set = new Set();
+      if (variant === 'mega') {
+        items.forEach((m) => getMegaKeys(m).forEach((k) => set.add(k)));
+      } else if (variant === 'regional') {
+        items.forEach(({ id, f }) => { set.add(`${id}-${f.k}-n`); set.add(`${id}-${f.k}-s`); });
+      } else {
+        items.forEach((id) => getPokemonChildKeys(id).forEach((k) => set.add(k)));
+      }
+      return Array.from(set);
+    }
+
+    function renderSectionHTML(title, items, variant = 'normal') {
       if (!items || !items.length) return '';
       const isMega = variant === 'mega';
       const isRegional = variant === 'regional';
@@ -920,6 +1417,15 @@
         mega: 'border-indigo-300/80 dark:border-indigo-700/70 bg-indigo-50/80 dark:bg-indigo-950/40 text-indigo-900 dark:text-indigo-200',
         regional: 'border-sky-300/80 dark:border-sky-700/70 bg-sky-50/80 dark:bg-sky-950/40 text-sky-900 dark:text-sky-200',
       }[variant];
+
+      const secKeys = collectSectionKeys(items, variant);
+      const total = Math.max(1, secKeys.length);
+      let c1 = 0, c2 = 0, c3 = 0;
+      for (const k of secKeys) {
+        const v = getStateVal(k);
+        if (v === 1) c1++; else if (v === 2) c2++; else if (v === 3) c3++;
+      }
+
       const colHdr = `
         <div class="flex items-center justify-between px-3 py-1 text-[10px] font-bold text-slate-400">
           <span>포켓몬</span>
@@ -937,12 +1443,16 @@
 
       return `
         <div class="space-y-2">
-          <div class="flex items-center justify-between px-4 py-2 rounded-2xl border ${hdrCls}">
-            <div class="flex items-center gap-2">
-              <h2 class="text-sm font-extrabold">${title}</h2>
-              ${subtitle ? `<span class="text-xs opacity-70">${subtitle}</span>` : ''}
+          <div class="px-4 py-2 rounded-2xl border ${hdrCls} flex flex-col gap-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-sm font-extrabold truncate">${title}</h2>
+              <span class="text-xs font-bold px-2.5 py-0.5 rounded-lg bg-black/5 dark:bg-white/10 shrink-0">${items.length}종</span>
             </div>
-            <span class="text-xs font-bold px-2.5 py-0.5 rounded-lg bg-black/5 dark:bg-white/10">${items.length}종</span>
+            <div data-sec-keys="${secKeys.join(',')}" class="w-full h-1.5 bg-slate-200/80 dark:bg-slate-800 rounded-full overflow-hidden flex" aria-hidden="true">
+              <div class="sec-bar-done bg-emerald-500 transition-all duration-200" style="width:${(c1 / total) * 100}%"></div>
+              <div class="sec-bar-un bg-amber-400 transition-all duration-200" style="width:${(c2 / total) * 100}%"></div>
+              <div class="sec-bar-ex bg-slate-500 transition-all duration-200" style="width:${(c3 / total) * 100}%"></div>
+            </div>
           </div>
           <div class="grid grid-cols-1 xl:grid-cols-2 2xl:grid-cols-3 gap-x-3">
             <div>${colHdr}</div>
@@ -956,36 +1466,63 @@
       `;
     }
 
+    function matchesSearchQuery(id, name, formsList, extraNames = []) {
+      const raw = searchQuery.trim().toLowerCase();
+      if (!raw) return true;
+      const q = raw.replace(/\s+/g, '');
+      const nameClean = (name || '').toLowerCase().replace(/\s+/g, '');
+      const idStr = String(id);
+      const padStr = padId(id);
+
+      if (padStr.includes(q) || idStr === q) return true;
+
+      const regionalMap = {
+        '알로라': 'alola',
+        '가라르': 'galar',
+        '히스이': 'hisui',
+        '팔데아': 'paldea',
+      };
+
+      if (q === '메가') return MEGA_BY_DEX.has(id) || nameClean.includes('메가');
+      if (q === '원시') return PRIMAL_BY_DEX.has(id) || nameClean.includes('원시');
+      if (regionalMap[q]) {
+        const rk = regionalMap[q];
+        return (POKEMON_FORMS[id] || []).some((f) => f.k === rk || f.k.startsWith(rk + '-'));
+      }
+      if (q.startsWith('메가') && q.length > 2) {
+        const sub = q.slice(2);
+        const hasMega = MEGA_BY_DEX.has(id) || MEGA_LIST.some((m) => m.dex === id && m.name.toLowerCase().replace(/\s+/g, '').includes(q));
+        return hasMega && (nameClean.includes(sub) || nameClean === sub);
+      }
+      if (q.startsWith('원시') && q.length > 2) {
+        const sub = q.slice(2);
+        const hasPrimal = PRIMAL_BY_DEX.has(id) || PRIMAL_LIST.some((p) => p.dex === id && p.name.toLowerCase().replace(/\s+/g, '').includes(q));
+        return hasPrimal && (nameClean.includes(sub) || nameClean === sub);
+      }
+      if (nameClean.includes(q)) return true;
+      if (extraNames.some((n) => n.toLowerCase().replace(/\s+/g, '').includes(q))) return true;
+      return false;
+    }
+
     function matchesPokemonFilter(id) {
-      const q = searchQuery.trim().toLowerCase();
-      if (q) {
-        const name = (namesMap[id] || '').toLowerCase();
-        const formHit = (POKEMON_FORMS[id] || []).some((f) => f.l.toLowerCase().includes(q));
-        if (!padId(id).includes(q) && !String(id).includes(q) && !name.includes(q) && !formHit) return false;
-      }
+      const name = namesMap[id] || '';
+      const forms = POKEMON_FORMS[id] || [];
+      const extraNames = forms.map((f) => f.l);
+      if (!matchesSearchQuery(id, name, forms, extraNames)) return false;
       if (currentStatusFilter === -1) return true;
-      const forms = POKEMON_FORMS[id];
-      if (forms) {
-        return getStateVal(`${id}-cover`) === currentStatusFilter ||
-          forms.some((f) => getStateVal(`${id}-${f.k}-n`) === currentStatusFilter || getStateVal(`${id}-${f.k}-s`) === currentStatusFilter);
-      }
-      return getStateVal(`${id}-n`) === currentStatusFilter || getStateVal(`${id}-s`) === currentStatusFilter;
+      const keys = getPokemonChildKeys(id);
+      return keys.some((k) => getStateVal(k) === currentStatusFilter);
     }
 
     function matchesMegaFilter(m) {
-      const q = searchQuery.trim().toLowerCase();
-      if (q) {
-        const formHit = (m.forms || []).some((f) => f.l.toLowerCase().includes(q));
-        if (!m.name.toLowerCase().includes(q) && !padId(m.dex).includes(q) && !String(m.dex).includes(q) && !formHit) {
-          return false;
-        }
+      const raw = searchQuery.trim().toLowerCase().replace(/\s+/g, '');
+      if (raw) {
+        const mName = m.name.toLowerCase().replace(/\s+/g, '');
+        const hit = mName.includes(raw) || padId(m.dex).includes(raw) || String(m.dex) === raw;
+        if (!hit) return false;
       }
       if (currentStatusFilter === -1) return true;
-      if (m.forms) {
-        return getStateVal(`${m.id}-cover`) === currentStatusFilter ||
-          m.forms.some((f) => getStateVal(`${m.id}-${f.k}-n`) === currentStatusFilter);
-      }
-      return getStateVal(`${m.id}-n`) === currentStatusFilter;
+      return getMegaKeys(m).some((k) => getStateVal(k) === currentStatusFilter);
     }
 
     function getRegionalItems(regionKey) {
@@ -1001,28 +1538,61 @@
       return items.sort((a, b) => a.id - b.id);
     }
 
+    function updateHeaderRangeSubtitle() {
+      const sub = document.getElementById('headerRangeSubtitle');
+      if (!sub) return;
+      if (currentSection === 'mega') {
+        sub.textContent = `No.0003 ~ 0998`;
+        return;
+      }
+      if (currentSection === 'regional') {
+        sub.textContent = `${REGIONAL_LABELS[currentRegional]}`;
+        return;
+      }
+      if (currentSection === 'legendary') {
+        sub.textContent = 'No.0144 ~ 1024';
+        return;
+      }
+      if (currentSection === 'mythical') {
+        sub.textContent = 'No.0151 ~ 1025';
+        return;
+      }
+      const reg = REGIONS.find((r) => r.id === currentRegion) || REGIONS[0];
+      sub.textContent = `No.${padId(reg.start)} ~ ${padId(reg.end)}`;
+    }
+
+    let longPressBound = false;
+
     function renderGrid() {
       const grid = document.getElementById('contentGrid');
       const empty = document.getElementById('emptyState');
+      const badge = document.getElementById('autoSwitchBadge');
       document.getElementById('regionCard').classList.toggle('hidden', currentSection !== 'pokedex');
+      updateHeaderRangeSubtitle();
+
+      if (!longPressBound) {
+        initRowLongPressDelegation(grid);
+        longPressBound = true;
+      }
 
       if (currentSection === 'mega') {
+        badge.classList.add('hidden');
         const mList = MEGA_LIST.filter(matchesMegaFilter);
         const pList = PRIMAL_LIST.filter(matchesMegaFilter);
         if (!mList.length && !pList.length) { grid.innerHTML = ''; empty.classList.remove('hidden'); return; }
         empty.classList.add('hidden');
         grid.innerHTML =
-          renderSectionHTML('◆ 메가진화', '그림자 없음 · 일반 1칸 · 전종 포함', mList, 'mega') +
-          renderSectionHTML('◆ 원시회귀', '그림자 없음 · 일반 1칸', pList, 'mega');
+          renderSectionHTML('◆ 메가진화', mList, 'mega') +
+          renderSectionHTML('◆ 원시회귀', pList, 'mega');
         attachRowEvents(grid);
         return;
       }
 
       if (currentSection === 'regional') {
-        const q = searchQuery.trim().toLowerCase();
+        badge.classList.add('hidden');
         const items = getRegionalItems(currentRegional).filter(({ id, f }) => {
-          const name = (namesMap[id] || '').toLowerCase();
-          if (q && !padId(id).includes(q) && !String(id).includes(q) && !name.includes(q) && !f.l.toLowerCase().includes(q)) return false;
+          const name = namesMap[id] || '';
+          if (!matchesSearchQuery(id, name, [f], [f.l])) return false;
           if (currentStatusFilter !== -1) {
             return getStateVal(`${id}-${f.k}-n`) === currentStatusFilter || getStateVal(`${id}-${f.k}-s`) === currentStatusFilter;
           }
@@ -1030,12 +1600,13 @@
         });
         if (!items.length) { grid.innerHTML = ''; empty.classList.remove('hidden'); return; }
         empty.classList.add('hidden');
-        grid.innerHTML = renderSectionHTML(`◆ ${REGIONAL_LABELS[currentRegional]}`, '리전폼 모아보기', items, 'regional');
+        grid.innerHTML = renderSectionHTML(`◆ ${REGIONAL_LABELS[currentRegional]}`, items, 'regional');
         attachRowEvents(grid);
         return;
       }
 
       if (currentSection === 'legendary') {
+        badge.classList.add('hidden');
         const leg = [];
         for (let id = 1; id <= TOTAL_POKEMON; id++) {
           if (!matchesPokemonFilter(id)) continue;
@@ -1043,12 +1614,13 @@
         }
         if (!leg.length) { grid.innerHTML = ''; empty.classList.remove('hidden'); return; }
         empty.classList.add('hidden');
-        grid.innerHTML = renderSectionHTML('★ 전설의 포켓몬', '전국도감 전체', leg, 'legendary');
+        grid.innerHTML = renderSectionHTML('★ 전설의 포켓몬', leg, 'legendary');
         attachRowEvents(grid);
         return;
       }
 
       if (currentSection === 'mythical') {
+        badge.classList.add('hidden');
         const myth = [];
         for (let id = 1; id <= TOTAL_POKEMON; id++) {
           if (!matchesPokemonFilter(id)) continue;
@@ -1056,19 +1628,42 @@
         }
         if (!myth.length) { grid.innerHTML = ''; empty.classList.remove('hidden'); return; }
         empty.classList.add('hidden');
-        grid.innerHTML = renderSectionHTML('✦ 환상의 포켓몬', '전국도감 전체', myth, 'mythical');
+        grid.innerHTML = renderSectionHTML('✦ 환상의 포켓몬', myth, 'mythical');
         attachRowEvents(grid);
         return;
       }
 
-      const reg = REGIONS.find((r) => r.id === currentRegion) || REGIONS[0];
-      const normalIds = [], legIds = [], mythIds = [];
-      for (let id = reg.start; id <= reg.end; id++) {
-        if (!matchesPokemonFilter(id)) continue;
-        if (isMythical(id)) mythIds.push(id);
-        else if (isLegendary(id)) legIds.push(id);
-        else normalIds.push(id);
+      let reg = REGIONS.find((r) => r.id === currentRegion) || REGIONS[0];
+      const collectForRegion = (r) => {
+        const normalIds = [], legIds = [], mythIds = [];
+        for (let id = r.start; id <= r.end; id++) {
+          if (!matchesPokemonFilter(id)) continue;
+          if (isMythical(id)) mythIds.push(id);
+          else if (isLegendary(id)) legIds.push(id);
+          else normalIds.push(id);
+        }
+        return { normalIds, legIds, mythIds };
+      };
+
+      let { normalIds, legIds, mythIds } = collectForRegion(reg);
+
+      if (!normalIds.length && !legIds.length && !mythIds.length && searchQuery.trim() && currentRegion !== 'all') {
+        const allReg = REGIONS[0];
+        const fallback = collectForRegion(allReg);
+        if (fallback.normalIds.length || fallback.legIds.length || fallback.mythIds.length) {
+          currentRegion = 'all';
+          reg = allReg;
+          normalIds = fallback.normalIds;
+          legIds = fallback.legIds;
+          mythIds = fallback.mythIds;
+          autoSwitchedToAll = true;
+          renderRegionTabs();
+          updateHeaderRangeSubtitle();
+        }
       }
+
+      badge.classList.toggle('hidden', !autoSwitchedToAll);
+
       if (!normalIds.length && !legIds.length && !mythIds.length) { grid.innerHTML = ''; empty.classList.remove('hidden'); return; }
       empty.classList.add('hidden');
 
@@ -1076,10 +1671,10 @@
       const CHUNK = 30;
       for (let i = 0; i < normalIds.length; i += CHUNK) {
         const chunk = normalIds.slice(i, i + CHUNK);
-        html += renderSectionHTML(`No.${padId(chunk[0])} ~ No.${padId(chunk[chunk.length - 1])}`, `${reg.short} · 구간 ${Math.floor(i / CHUNK) + 1}`, chunk, 'normal');
+        html += renderSectionHTML(`No.${padId(chunk[0])} ~ No.${padId(chunk[chunk.length - 1])} · ${reg.short}`, chunk, 'normal');
       }
-      if (legIds.length) html += renderSectionHTML('★ 전설의 포켓몬', reg.short, legIds, 'legendary');
-      if (mythIds.length) html += renderSectionHTML('✦ 환상의 포켓몬', reg.short, mythIds, 'mythical');
+      if (legIds.length) html += renderSectionHTML('★ 전설의 포켓몬', legIds, 'legendary');
+      if (mythIds.length) html += renderSectionHTML('✦ 환상의 포켓몬', mythIds, 'mythical');
 
       grid.innerHTML = html;
       attachRowEvents(grid);
@@ -1095,6 +1690,7 @@
           if (!panel) return;
           if (expandedSet.has(id)) { expandedSet.delete(id); panel.classList.add('hidden'); btn.textContent = '▾'; }
           else { expandedSet.add(id); panel.classList.remove('hidden'); btn.textContent = '▴'; }
+          syncAccordionFabLabel();
         });
       });
       grid.querySelectorAll('.toggle-mega-forms-btn').forEach((btn) => {
@@ -1105,19 +1701,52 @@
           if (!panel) return;
           if (expandedSet.has(megaId)) { expandedSet.delete(megaId); panel.classList.add('hidden'); btn.textContent = '▾'; }
           else { expandedSet.add(megaId); panel.classList.remove('hidden'); btn.textContent = '▴'; }
+          syncAccordionFabLabel();
         });
       });
+      syncAccordionFabLabel();
+    }
+
+    function syncAccordionFabLabel() {
+      const panels = Array.from(document.querySelectorAll('[id^="forms-"], [id^="mega-forms-"]'));
+      const allOpen = panels.length > 0 && panels.every((p) => !p.classList.contains('hidden'));
+      const lbl = document.getElementById('fabAccordionLabel');
+      if (lbl) lbl.textContent = allOpen ? '아코디언 전체 접기' : '아코디언 전체 펼치기';
+    }
+
+    function updateAllProgressCard() {
+      const keySet = new Set();
+      for (let id = 1; id <= TOTAL_POKEMON; id++) {
+        getPokemonChildKeys(id).forEach((k) => keySet.add(k));
+      }
+      for (const m of [...MEGA_LIST, ...PRIMAL_LIST]) {
+        getMegaKeys(m).forEach((k) => keySet.add(k));
+      }
+      let total = 0, done = 0, un = 0, ex = 0;
+      keySet.forEach((k) => {
+        total++;
+        const v = getStateVal(k);
+        if (v === 1) done++; else if (v === 2) un++; else if (v === 3) ex++;
+      });
+      const filled = done + un + ex;
+      const denom = Math.max(1, total);
+      document.getElementById('allRate').textContent = `${((filled / denom) * 100).toFixed(1)}%`;
+      document.getElementById('allFraction').textContent = `${filled} / ${total}`;
+      document.getElementById('allBarDone').style.width = `${(done / denom) * 100}%`;
+      document.getElementById('allBarUn').style.width = `${(un / denom) * 100}%`;
+      document.getElementById('allBarEx').style.width = `${(ex / denom) * 100}%`;
     }
 
     function updateDashboard() {
+      updateAllProgressCard();
+
       const shadowCard = document.getElementById('shadowDashCard');
       if (currentSection === 'mega') {
         shadowCard.classList.add('hidden');
         const all = [...MEGA_LIST, ...PRIMAL_LIST];
         let totalCount = 0, done = 0, un = 0, ex = 0;
         all.forEach((m) => {
-          const keys = m.forms ? m.forms.map((f) => `${m.id}-${f.k}-n`) : [`${m.id}-n`];
-          keys.forEach((k) => {
+          getMegaKeys(m).forEach((k) => {
             totalCount++;
             const v = getStateVal(k);
             if (v === 1) done++; else if (v === 2) un++; else if (v === 3) ex++;
@@ -1192,6 +1821,7 @@
       }).join('');
       nav.querySelectorAll('.reg-tab').forEach((b) => b.addEventListener('click', () => {
         currentRegion = b.dataset.region;
+        autoSwitchedToAll = false;
         renderRegionTabs(); renderGrid(); updateDashboard();
       }));
     }
@@ -1267,6 +1897,17 @@
       updateFetchUI(Object.keys(namesMap).length);
     }
 
+    function applyStatusFilterUI() {
+      document.querySelectorAll('.status-btn').forEach((b) => {
+        const active = Number(b.dataset.status) === currentStatusFilter;
+        b.className = `status-btn px-3 py-1.5 rounded-xl text-xs font-semibold text-left transition ${
+          active ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'bg-slate-100 dark:bg-slate-800'
+        }`;
+      });
+      const lbl = document.getElementById('fabIncompleteLabel');
+      if (lbl) lbl.textContent = currentStatusFilter === 0 ? '전체 보기' : '미완료만 보기';
+    }
+
     function initEvents() {
       document.getElementById('leagueGreatBtn').addEventListener('click', () => {
         currentLeague = 'great'; updateLeagueUI(); renderGrid(); updateDashboard();
@@ -1275,12 +1916,15 @@
         currentLeague = 'ultra'; updateLeagueUI(); renderGrid(); updateDashboard();
       });
 
-      const toolsBtn = document.getElementById('toggleToolsBtn');
       const toolsPanel = document.getElementById('toolsPanel');
-      toolsBtn.addEventListener('click', () => {
+      const toggleTools = () => {
         const isHidden = toolsPanel.classList.toggle('hidden');
-        toolsBtn.textContent = isHidden ? '도구 메뉴 ▾' : '도구 메뉴 ▴';
-      });
+        const label = isHidden ? '도구 메뉴 ▾' : '도구 메뉴 ▴';
+        document.getElementById('toggleToolsBtn').textContent = label;
+        document.getElementById('toggleToolsBtnDesktop').textContent = label;
+      };
+      document.getElementById('toggleToolsBtn').addEventListener('click', toggleTools);
+      document.getElementById('toggleToolsBtnDesktop').addEventListener('click', toggleTools);
 
       document.getElementById('toggleSectionCardBtn').addEventListener('click', () => {
         const isHidden = document.getElementById('sectionTabs').classList.toggle('hidden');
@@ -1306,6 +1950,7 @@
       document.querySelectorAll('.sec-tab').forEach((btn) => {
         btn.addEventListener('click', () => {
           currentSection = btn.dataset.section;
+          autoSwitchedToAll = false;
           updateSectionActiveStyles();
           renderGrid(); updateDashboard();
         });
@@ -1314,6 +1959,7 @@
         btn.addEventListener('click', () => {
           currentSection = 'regional';
           currentRegional = btn.dataset.regional;
+          autoSwitchedToAll = false;
           updateSectionActiveStyles();
           renderGrid(); updateDashboard();
         });
@@ -1322,12 +1968,7 @@
       document.querySelectorAll('.status-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           currentStatusFilter = Number(btn.dataset.status);
-          document.querySelectorAll('.status-btn').forEach((b) => {
-            const active = Number(b.dataset.status) === currentStatusFilter;
-            b.className = `status-btn px-3 py-1.5 rounded-xl text-xs font-semibold text-left transition ${
-              active ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'bg-slate-100 dark:bg-slate-800'
-            }`;
-          });
+          applyStatusFilterUI();
           renderGrid();
         });
       });
@@ -1348,11 +1989,70 @@
       const clearBtn = document.getElementById('clearSearchBtn');
       searchInput.addEventListener('input', (e) => {
         searchQuery = e.target.value;
+        autoSwitchedToAll = false;
         clearBtn.classList.toggle('hidden', !searchQuery);
         renderGrid();
       });
       clearBtn.addEventListener('click', () => {
-        searchQuery = ''; searchInput.value = ''; clearBtn.classList.add('hidden'); renderGrid();
+        searchQuery = ''; searchInput.value = ''; autoSwitchedToAll = false; clearBtn.classList.add('hidden'); renderGrid();
+      });
+
+      const fabToggleBtn = document.getElementById('fabToggleBtn');
+      const fabMenu = document.getElementById('fabMenu');
+      fabToggleBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        fabMenu.classList.toggle('hidden');
+        syncAccordionFabLabel();
+      });
+      document.addEventListener('click', (e) => {
+        if (!fabMenu.classList.contains('hidden') && !e.target.closest('.cloud-fab-wrap')) {
+          fabMenu.classList.add('hidden');
+        }
+      });
+      document.getElementById('fabToggleAccordionsBtn').addEventListener('click', () => {
+        const panels = Array.from(document.querySelectorAll('[id^="forms-"], [id^="mega-forms-"]'));
+        const allOpen = panels.length > 0 && panels.every((p) => !p.classList.contains('hidden'));
+        panels.forEach((panel) => {
+          const isMega = panel.id.startsWith('mega-forms-');
+          const rawId = isMega ? panel.id.replace('mega-forms-', '') : Number(panel.id.replace('forms-', ''));
+          const btn = document.querySelector(isMega ? `[data-toggle-mega-id="${rawId}"]` : `[data-toggle-id="${rawId}"]`);
+          if (allOpen) {
+            expandedSet.delete(rawId);
+            panel.classList.add('hidden');
+            if (btn) btn.textContent = '▾';
+          } else {
+            expandedSet.add(rawId);
+            panel.classList.remove('hidden');
+            if (btn) btn.textContent = '▴';
+          }
+        });
+        syncAccordionFabLabel();
+        fabMenu.classList.add('hidden');
+      });
+      document.getElementById('fabScrollTopBtn').addEventListener('click', () => {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        fabMenu.classList.add('hidden');
+      });
+      document.getElementById('fabIncompleteBtn').addEventListener('click', () => {
+        currentStatusFilter = currentStatusFilter === 0 ? -1 : 0;
+        applyStatusFilterUI();
+        renderGrid();
+        fabMenu.classList.add('hidden');
+      });
+      document.getElementById('fabResetFiltersBtn').addEventListener('click', () => {
+        searchQuery = '';
+        searchInput.value = '';
+        clearBtn.classList.add('hidden');
+        currentSection = 'pokedex';
+        currentRegion = 'all';
+        currentStatusFilter = -1;
+        autoSwitchedToAll = false;
+        updateSectionActiveStyles();
+        applyStatusFilterUI();
+        renderRegionTabs();
+        renderGrid();
+        updateDashboard();
+        fabMenu.classList.add('hidden');
       });
 
       document.getElementById('themeToggle').addEventListener('click', () => {
@@ -1416,8 +2116,9 @@
         if (e.key === '/' && document.activeElement !== searchInput) {
           e.preventDefault(); searchInput.focus();
         } else if (e.key === 'Escape') {
+          if (!fabMenu.classList.contains('hidden')) { fabMenu.classList.add('hidden'); return; }
           if (!modal.classList.contains('hidden')) { modal.classList.add('hidden'); return; }
-          if (searchQuery) { searchQuery = ''; searchInput.value = ''; clearBtn.classList.add('hidden'); renderGrid(); }
+          if (searchQuery) { searchQuery = ''; searchInput.value = ''; autoSwitchedToAll = false; clearBtn.classList.add('hidden'); renderGrid(); }
         }
       });
     }
